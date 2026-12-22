@@ -212,7 +212,7 @@ function createCategory(container, title, fields, initiallyOpen, tabId) {
 
   const count = document.createElement("span");
   count.className = "category-count";
-  count.textContent = `0 / ${fields.length}`;
+  count.textContent = `0/${fields.length}`;
   summary.append(heading, count);
 
   const grid = document.createElement("div");
@@ -363,7 +363,7 @@ function renderBoard() {
       (count, field) => count + Number(foundIds.has(field.id)),
       0,
     );
-    category.count.textContent = `${categoryFound} / ${category.fields.length}`;
+    category.count.textContent = `${categoryFound}/${category.fields.length}`;
   }
 
   applySearch(false);

@@ -42,28 +42,29 @@
     <section id="game" class="game" aria-label="Bingo-Karte" hidden>
       <div class="progress-card">
         <div class="progress-heading">
-          <div>
-            <p class="section-kicker">DEIN FORTSCHRITT</p>
+          <div class="progress-summary">
+            <p class="section-kicker">FORTSCHRITT</p>
             <p class="progress-count"><strong id="foundCount">0</strong> <span id="totalCount">/ 0 gefunden</span></p>
           </div>
-          <div class="progress-actions">
-            <button id="printButton" class="button button-print" type="button">Drucken</button>
-            <button id="resetButton" class="button button-reset" type="button">Zurücksetzen</button>
-          </div>
+          <p id="winMessage" class="win-message" role="status" aria-live="polite" hidden>🎉 BINGO! Alle Kennzeichen gefunden.</p>
         </div>
         <div id="progressTrack" class="progress-track" role="progressbar" aria-label="Bingo-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <span id="progressFill" class="progress-fill"></span>
         </div>
-        <p id="winMessage" class="win-message" role="status" aria-live="polite" hidden>🎉 BINGO! Alle Kennzeichen gefunden.</p>
       </div>
+
+      <nav id="sectionTabs" class="section-tabs" role="tablist" aria-label="Kennzeichen-Bereiche"></nav>
 
       <label class="search-box" for="searchInput">
         <span class="search-icon" aria-hidden="true">⌕</span>
         <input id="searchInput" type="search" placeholder="Kennzeichen oder Ort suchen" autocomplete="off">
-        <kbd class="search-hint" aria-hidden="true">⌕</kbd>
       </label>
 
-      <nav id="sectionTabs" class="section-tabs" role="tablist" aria-label="Kennzeichen-Bereiche"></nav>
+      <div class="game-actions">
+        <button id="resetButton" class="button button-reset" type="button">Zurücksetzen</button>
+        <button id="printButton" class="button button-print" type="button">Drucken</button>
+      </div>
+
       <p id="noResults" class="no-results" role="status" aria-live="polite" hidden>Keine Treffer in diesem Bereich.</p>
       <div id="sections" class="sections"></div>
     </section>
