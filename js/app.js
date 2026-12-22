@@ -14,6 +14,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
 const elements = {
+  hero: document.getElementById("hero"),
+  accountCard: document.getElementById("accountCard"),
   accountHeading: document.getElementById("account-heading"),
   accountMessage: document.getElementById("authMessage"),
   accountEmail: document.getElementById("accountEmail"),
@@ -30,17 +32,32 @@ const elements = {
   printButton: document.getElementById("printButton"),
   resetButton: document.getElementById("resetButton"),
   searchInput: document.getElementById("searchInput"),
+  sectionTabs: document.getElementById("sectionTabs"),
   noResults: document.getElementById("noResults"),
   sections: document.getElementById("sections"),
 };
 
 const fieldById = new Map(BINGO_FIELDS.map((field) => [field.id, field]));
+const REGION_NAMES = {
+  B: "Burgenland",
+  K: "Kärnten",
+  "NÖ": "Niederösterreich",
+  "OÖ": "Oberösterreich",
+  S: "Salzburg",
+  ST: "Steiermark",
+  T: "Tirol",
+  V: "Vorarlberg",
+  W: "Wien",
+};
 const fieldButtons = new Map();
 const categoryViews = [];
+const tabViews = [];
+let activeTabId = "districts";
 let activeUser = null;
 let foundIds = new Set();
 let stopFoundListener = null;
 let pendingWrites = 0;
+let syncStatusTimeout = null;
 
 function showError(message) {
   elements.appError.textContent = message;
@@ -53,9 +70,23 @@ function clearError() {
 }
 
 function setSyncStatus(message, state = "") {
+  if (syncStatusTimeout) window.clearTimeout(syncStatusTimeout);
+  syncStatusTimeout = null;
+
   elements.syncStatus.textContent = message;
   elements.syncStatus.dataset.state = state;
   elements.syncStatus.hidden = !message;
+
+  if (message && state === "saved") {
+    syncStatusTimeout = window.setTimeout(() => {
+      if (elements.syncStatus.dataset.state === "saved") {
+        elements.syncStatus.textContent = "";
+        elements.syncStatus.dataset.state = "";
+        elements.syncStatus.hidden = true;
+      }
+      syncStatusTimeout = null;
+    }, 2200);
+  }
 }
 
 function errorMessage(error) {
@@ -65,7 +96,7 @@ function errorMessage(error) {
     case "auth/popup-blocked":
       return "Der Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups für diese Website und versuche es erneut.";
     case "auth/unauthorized-domain":
-      return "Diese Website-Adresse ist in Firebase noch nicht für die Anmeldung freigegeben. Die endgültige GitHub-Adresse richten wir nach dem Hosting ein.";
+      return "Diese Website-Domain ist in Firebase nicht freigegeben. Ergänze den Hostnamen unter Authentication → Settings → Authorized domains.";
     case "auth/network-request-failed":
       return "Keine Verbindung zu Firebase. Prüfe bitte deine Internetverbindung.";
     case "PERMISSION_DENIED":
@@ -86,8 +117,11 @@ function createFieldButton(field) {
     : field.category === "Konsul"
       ? "Konsul"
       : field.category;
-  const accessibleDetail = field.region
-    ? `; ${field.region}`
+  const accessibleRegion = field.type === "district"
+    ? REGION_NAMES[field.region] || field.region
+    : field.region;
+  const accessibleDetail = accessibleRegion
+    ? `; ${accessibleRegion}`
     : categoryLabel
       ? `; ${categoryLabel}`
       : "";
@@ -104,6 +138,7 @@ function createFieldButton(field) {
   const detail = document.createElement("span");
   detail.className = "field-region";
   if (field.type === "former-district") detail.classList.add("field-note");
+  detail.hidden = field.type === "district";
   detail.textContent = field.type === "special" ? categoryLabel : field.region || field.category;
 
   button.append(code, name, detail);
@@ -112,7 +147,57 @@ function createFieldButton(field) {
   return button;
 }
 
-function createCategory(title, fields, initiallyOpen) {
+function createTabView(id, label, fields) {
+  const tab = document.createElement("button");
+  tab.type = "button";
+  tab.className = "section-tab";
+  tab.id = `tab-${id}`;
+  tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-controls", `panel-${id}`);
+  tab.setAttribute("aria-selected", "false");
+  tab.tabIndex = -1;
+
+  const tabLabel = document.createElement("span");
+  tabLabel.className = "section-tab-label";
+  tabLabel.textContent = label;
+
+  const count = document.createElement("span");
+  count.className = "section-tab-count";
+  tab.append(tabLabel, count);
+  tab.addEventListener("click", () => {
+    activeTabId = id;
+    applySearch(false);
+  });
+  tab.addEventListener("keydown", (event) => {
+    const currentIndex = tabViews.findIndex((view) => view.id === id);
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabViews.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + tabViews.length) % tabViews.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = tabViews.length - 1;
+    else return;
+
+    event.preventDefault();
+    const nextTab = tabViews[nextIndex];
+    activeTabId = nextTab.id;
+    applySearch(false);
+    nextTab.tab.focus();
+  });
+  elements.sectionTabs.append(tab);
+
+  const panel = document.createElement("section");
+  panel.className = "tab-panel";
+  panel.id = `panel-${id}`;
+  panel.setAttribute("role", "tabpanel");
+  panel.setAttribute("aria-labelledby", tab.id);
+  panel.hidden = true;
+  elements.sections.append(panel);
+
+  tabViews.push({ id, label, fields, tab, count, panel });
+  return panel;
+}
+
+function createCategory(container, title, fields, initiallyOpen, tabId) {
   const details = document.createElement("details");
   details.className = "category-section";
   details.open = initiallyOpen;
@@ -135,12 +220,20 @@ function createCategory(title, fields, initiallyOpen) {
   for (const field of fields) grid.append(createFieldButton(field));
 
   details.append(summary, grid);
-  elements.sections.append(details);
-  categoryViews.push({ details, fields, count });
+  container.append(details);
+  categoryViews.push({ details, fields, count, tabId });
   return details;
 }
 
-function createSectionDivider(kicker, title, description) {
+function createFieldGrid(container, fields) {
+  const grid = document.createElement("div");
+  grid.className = "field-grid";
+  for (const field of fields) grid.append(createFieldButton(field));
+  container.append(grid);
+  return grid;
+}
+
+function createSectionDivider(container, kicker, title, description) {
   const divider = document.createElement("div");
   divider.className = "section-divider";
 
@@ -156,29 +249,51 @@ function createSectionDivider(kicker, title, description) {
   copy.textContent = description;
 
   divider.append(label, heading, copy);
-  elements.sections.append(divider);
+  container.append(divider);
   return divider;
 }
 
 function buildBoard() {
-  createCategory(
+  const districtFields = BINGO_FIELDS.filter((field) => field.type === "district");
+  const formerFields = BINGO_FIELDS.filter((field) => field.type === "former-district");
+  const specialFields = BINGO_FIELDS.filter((field) => field.type === "special");
+
+  const districtPanel = createTabView("districts", "Bezirke", districtFields);
+  createSectionDivider(
+    districtPanel,
+    "AKTUELL",
     "Bezirks- und Stadtkennzeichen",
-    BINGO_FIELDS.filter((field) => field.type === "district"),
-    true,
+    "Nach Bundesland gruppiert. Öffne ein Bundesland oder suche direkt nach Kürzel oder Ort.",
   );
 
-  const formerHeading = createSectionDivider(
+  const regionOrder = [
+    ["B", "Burgenland"],
+    ["K", "Kärnten"],
+    ["NÖ", "Niederösterreich"],
+    ["OÖ", "Oberösterreich"],
+    ["S", "Salzburg"],
+    ["ST", "Steiermark"],
+    ["T", "Tirol"],
+    ["V", "Vorarlberg"],
+    ["W", "Wien"],
+  ];
+  for (const [regionCode, regionName] of regionOrder) {
+    const fields = districtFields.filter((field) => field.region === regionCode);
+    createCategory(districtPanel, regionName, fields, false, "districts");
+  }
+
+  const formerPanel = createTabView("former", "Ehemalige", formerFields);
+  createSectionDivider(
+    formerPanel,
     "HISTORISCH",
     "Ehemalige Bezirkskennzeichen",
-    "Diese Kürzel werden nicht mehr regulär vergeben. Sie sind getrennt von den aktuellen Bezirkskennzeichen aufgeführt.",
+    "Diese Kürzel werden nicht mehr regulär vergeben; Nachfolgekennzeichen stehen auf den Karten.",
   );
-  createCategory(
-    "Auslaufende Bezirkskennzeichen",
-    BINGO_FIELDS.filter((field) => field.type === "former-district"),
-    false,
-  );
+  createFieldGrid(formerPanel, formerFields);
 
-  const specialHeading = createSectionDivider(
+  const specialPanel = createTabView("special", "Sonderfelder", specialFields);
+  createSectionDivider(
+    specialPanel,
     "SONDERKENNZEICHEN",
     "Sonderkennzeichen & besondere Tafeln",
     "Nach Zweck gruppiert; historische Behörden- und Taxi-Serien stehen getrennt von heutigen Kennzeichen.",
@@ -203,8 +318,8 @@ function buildBoard() {
     "Wien",
   ];
   const korpsRank = new Map(korpsRegionOrder.map((region, index) => [region, index]));
-  const korpsFields = BINGO_FIELDS
-    .filter((field) => field.type === "special" && ["Diplomat", "Konsul"].includes(field.category))
+  const korpsFields = specialFields
+    .filter((field) => ["Diplomat", "Konsul"].includes(field.category))
     .sort((left, right) => {
       const regionDifference = korpsRank.get(left.name) - korpsRank.get(right.name);
       if (regionDifference !== 0) return regionDifference;
@@ -215,16 +330,15 @@ function buildBoard() {
   for (const group of groups) {
     if (group === "Konsul") continue;
     if (group === "Diplomat") {
-      createCategory("Diplomatische & konsularische Kennzeichen", korpsFields, false);
+      createCategory(specialPanel, "Diplomatische & konsularische Kennzeichen", korpsFields, false, "special");
       continue;
     }
 
-    const fields = BINGO_FIELDS.filter((field) => field.type === "special" && field.category === group);
-    createCategory(groupTitles[group] || group, fields, false);
+    const fields = specialFields.filter((field) => field.category === group);
+    createCategory(specialPanel, groupTitles[group] || group, fields, false, "special");
   }
 
-  elements.formerHeading = formerHeading;
-  elements.specialHeading = specialHeading;
+  activeTabId = "districts";
   renderBoard();
 }
 
@@ -251,6 +365,8 @@ function renderBoard() {
     );
     category.count.textContent = `${categoryFound} / ${category.fields.length}`;
   }
+
+  applySearch(false);
 }
 
 function normalizeText(value) {
@@ -260,34 +376,67 @@ function normalizeText(value) {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-function applySearch() {
+function fieldMatches(field, query) {
+  if (!query) return true;
+  const regionName = field.type === "district" ? REGION_NAMES[field.region] || "" : "";
+  const searchable = normalizeText(
+    `${field.code} ${field.name} ${field.region || ""} ${regionName} ${field.category || ""}`,
+  );
+  return searchable.includes(query);
+}
+
+function updateTabControls(matchCounts, query) {
+  for (const tab of tabViews) {
+    const found = tab.fields.reduce((count, field) => count + Number(foundIds.has(field.id)), 0);
+    const matches = matchCounts.get(tab.id) || 0;
+    const selected = tab.id === activeTabId;
+
+    tab.count.textContent = query ? `${matches} Treffer` : `${found}/${tab.fields.length}`;
+    tab.tab.setAttribute(
+      "aria-label",
+      query
+        ? `${tab.label}: ${matches} Treffer`
+        : `${tab.label}: ${found} von ${tab.fields.length} gefunden`,
+    );
+    tab.tab.setAttribute("aria-selected", String(selected));
+    tab.tab.tabIndex = selected ? 0 : -1;
+    tab.panel.hidden = !selected;
+  }
+}
+
+function applySearch(autoSelectMatchingTab = true) {
   const query = normalizeText(elements.searchInput.value.trim());
-  let visibleCount = 0;
+  const matchCounts = new Map();
+
+  for (const tab of tabViews) {
+    let matches = 0;
+    for (const field of tab.fields) {
+      const button = fieldButtons.get(field.id);
+      const matchesQuery = fieldMatches(field, query);
+      button.hidden = !matchesQuery;
+      if (matchesQuery) matches += 1;
+    }
+    matchCounts.set(tab.id, matches);
+  }
 
   for (const category of categoryViews) {
-    let categoryVisible = 0;
-    for (const field of category.fields) {
-      const button = fieldButtons.get(field.id);
-      const searchable = normalizeText(
-        `${field.code} ${field.name} ${field.region || ""} ${field.category || ""}`,
-      );
-      const matches = !query || searchable.includes(query);
-      button.hidden = !matches;
-      if (matches) categoryVisible += 1;
-    }
-
+    const categoryVisible = category.fields.filter((field) => fieldMatches(field, query)).length;
     category.details.hidden = categoryVisible === 0;
     if (query && categoryVisible > 0) category.details.open = true;
     if (!query) category.details.open = category.details.dataset.defaultOpen === "true";
-    visibleCount += categoryVisible;
   }
 
-  const hasVisibleType = (type) => categoryViews.some(
-    (category) => !category.details.hidden && category.fields[0]?.type === type,
-  );
-  elements.formerHeading.hidden = !hasVisibleType("former-district");
-  elements.specialHeading.hidden = !hasVisibleType("special");
-  elements.noResults.hidden = visibleCount > 0;
+  if (query && autoSelectMatchingTab && matchCounts.get(activeTabId) === 0) {
+    const firstTabWithMatches = tabViews.find((tab) => matchCounts.get(tab.id) > 0);
+    if (firstTabWithMatches) activeTabId = firstTabWithMatches.id;
+  }
+
+  updateTabControls(matchCounts, query);
+  const activeMatches = matchCounts.get(activeTabId) || 0;
+  elements.noResults.textContent = query && tabViews.some((tab) => matchCounts.get(tab.id) > 0)
+    ? "Keine Treffer in diesem Bereich. Andere Bereiche mit Treffern sind oben markiert."
+    : "Keine passenden Kennzeichen gefunden.";
+  elements.noResults.hidden = !query || activeMatches > 0;
 }
 
 function databaseFoundRef(user = activeUser) {
@@ -351,13 +500,26 @@ function clearUserState() {
   elements.game.hidden = true;
   elements.accountEmail.hidden = true;
   elements.accountEmail.textContent = "";
+  elements.accountCard.classList.remove("account-card--signed-in");
   setSyncStatus("");
   renderBoard();
+}
+
+function placeAccountCard(signedIn) {
+  if (signedIn) {
+    elements.game.insertAdjacentElement("afterend", elements.accountCard);
+    elements.accountCard.classList.add("account-card--signed-in");
+    return;
+  }
+
+  elements.hero.insertAdjacentElement("afterend", elements.accountCard);
+  elements.accountCard.classList.remove("account-card--signed-in");
 }
 
 function watchUserState(user) {
   clearUserState();
   activeUser = user;
+  placeAccountCard(true);
   elements.accountHeading.textContent = `Hallo, ${user.displayName || "Bingo-Spieler:in"}!`;
   elements.accountMessage.textContent = "Dein persönlicher Spielstand wird geladen und mit deinen Geräten synchronisiert.";
   elements.accountEmail.textContent = user.email || "Mit Google-Konto angemeldet";
@@ -420,22 +582,25 @@ elements.signInButton.addEventListener("click", handleSignIn);
 elements.signOutButton.addEventListener("click", handleSignOut);
 elements.resetButton.addEventListener("click", resetBoard);
 elements.printButton.addEventListener("click", () => window.print());
-elements.searchInput.addEventListener("input", applySearch);
+elements.searchInput.addEventListener("input", () => applySearch(true));
 
 let printSnapshot = null;
 window.addEventListener("beforeprint", () => {
   printSnapshot = {
     query: elements.searchInput.value,
+    activeTabId,
     openStates: categoryViews.map(({ details }) => details.open),
   };
   elements.searchInput.value = "";
-  applySearch();
+  applySearch(false);
+  for (const tab of tabViews) tab.panel.hidden = false;
   for (const { details } of categoryViews) details.open = true;
 });
 window.addEventListener("afterprint", () => {
   if (!printSnapshot) return;
   elements.searchInput.value = printSnapshot.query;
-  applySearch();
+  activeTabId = printSnapshot.activeTabId;
+  applySearch(false);
   if (!printSnapshot.query) {
     categoryViews.forEach(({ details }, index) => {
       details.open = printSnapshot.openStates[index];
@@ -457,6 +622,7 @@ onAuthStateChanged(
     }
 
     clearUserState();
+    placeAccountCard(false);
     elements.accountHeading.textContent = "Mit Google anmelden";
     elements.accountMessage.textContent = "Melde dich an, damit dein Fortschritt sicher gespeichert und synchronisiert wird.";
     elements.signInButton.hidden = false;

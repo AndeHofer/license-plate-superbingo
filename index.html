@@ -14,13 +14,12 @@
 </head>
 <body>
   <main class="app-shell">
-    <header class="hero">
+    <header id="hero" class="hero">
       <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> AUSTRIA EDITION</p>
       <h1>License Plate <span>Superbingo</span></h1>
-      <p class="hero-copy">Entdecke Österreichs Kennzeichen. Dein persönlicher Spielstand ist auf allen deinen Geräten dabei.</p>
     </header>
 
-    <section class="account-card" aria-labelledby="account-heading">
+    <section id="accountCard" class="account-card" aria-labelledby="account-heading">
       <div class="account-copy">
         <p class="section-kicker">DEIN SPIELSTAND</p>
         <h2 id="account-heading">Mit Google anmelden</h2>
@@ -63,7 +62,8 @@
         <kbd class="search-hint" aria-hidden="true">⌕</kbd>
       </label>
 
-      <p id="noResults" class="no-results" hidden>Keine passenden Kennzeichen gefunden.</p>
+      <nav id="sectionTabs" class="section-tabs" role="tablist" aria-label="Kennzeichen-Bereiche"></nav>
+      <p id="noResults" class="no-results" role="status" aria-live="polite" hidden>Keine Treffer in diesem Bereich.</p>
       <div id="sections" class="sections"></div>
     </section>
 
