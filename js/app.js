@@ -372,7 +372,15 @@ function renderBoard() {
       (count, field) => count + Number(foundIds.has(field.id)),
       0,
     );
+    const complete = category.fields.length > 0 && categoryFound === category.fields.length;
     category.count.textContent = `${categoryFound}/${category.fields.length}`;
+    category.count.classList.toggle("is-complete", complete);
+    category.details.dataset.complete = String(complete);
+    const title = category.details.querySelector(".category-title").textContent;
+    category.details.querySelector(".category-summary").setAttribute(
+      "aria-label",
+      `${title}: ${categoryFound} von ${category.fields.length} gefunden${complete ? ", Bereich abgeschlossen" : ""}`,
+    );
   }
 
   applySearch(false);
@@ -399,13 +407,15 @@ function updateTabControls(matchCounts, query) {
     const found = tab.fields.reduce((count, field) => count + Number(foundIds.has(field.id)), 0);
     const matches = matchCounts.get(tab.id) || 0;
     const selected = tab.id === activeTabId;
+    const complete = tab.fields.length > 0 && found === tab.fields.length;
 
     tab.count.textContent = query ? `${matches} Treffer` : `${found}/${tab.fields.length}`;
+    tab.count.classList.toggle("is-complete", complete);
     tab.tab.setAttribute(
       "aria-label",
       query
-        ? `${tab.label}: ${matches} Treffer`
-        : `${tab.label}: ${found} von ${tab.fields.length} gefunden`,
+        ? `${tab.label}: ${matches} Treffer${complete ? ", Bereich vollständig erledigt" : ""}`
+        : `${tab.label}: ${found} von ${tab.fields.length} gefunden${complete ? ", Bereich vollständig erledigt" : ""}`,
     );
     tab.tab.setAttribute("aria-selected", String(selected));
     tab.tab.tabIndex = selected ? 0 : -1;
