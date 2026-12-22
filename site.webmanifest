@@ -1,0 +1,16 @@
+{
+  "short_name": "Superbingo",
+  "name": "License Plate Superbingo",
+  "icons": [
+    {
+      "src": "icon.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    }
+  ],
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3ed",
+  "theme_color": "#f6f3ed"
+}

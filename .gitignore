@@ -1,0 +1,21 @@
+# Include your project-specific ignores in this file
+# Read about how to use .gitignore: https://help.github.com/articles/ignoring-files
+# Useful .gitignore templates: https://github.com/github/gitignore
+node_modules/
+dist/
+.cache/
+.idea/
+*.iml
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+
+# Unused IntelliJ HTML5 Boilerplate / Webpack scaffold; the site is served as static files.
+package.json
+webpack.common.js
+webpack.config.dev.js
+webpack.config.prod.js
+img/.gitkeep
+js/vendor/.gitkeep

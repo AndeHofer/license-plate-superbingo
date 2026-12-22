@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3ed">
+  <meta name="description" content="Österreichisches Kennzeichen-Bingo mit persönlichem, geräteübergreifend synchronisiertem Spielstand.">
+  <title>License Plate Superbingo</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="site.webmanifest">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hero">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> AUSTRIA EDITION</p>
+      <h1>License Plate <span>Superbingo</span></h1>
+      <p class="hero-copy">Entdecke Österreichs Kennzeichen. Dein persönlicher Spielstand ist auf allen deinen Geräten dabei.</p>
+    </header>
+
+    <section class="account-card" aria-labelledby="account-heading">
+      <div class="account-copy">
+        <p class="section-kicker">DEIN SPIELSTAND</p>
+        <h2 id="account-heading">Mit Google anmelden</h2>
+        <p id="authMessage" class="account-message" role="status" aria-live="polite">Melde dich an, damit dein Fortschritt sicher gespeichert und synchronisiert wird.</p>
+        <p id="accountEmail" class="account-email" hidden></p>
+      </div>
+      <div class="account-actions">
+        <button id="signInButton" class="button button-google" type="button">
+          <span class="google-mark" aria-hidden="true">G</span>
+          <span>Mit Google anmelden</span>
+        </button>
+        <button id="signOutButton" class="button button-secondary" type="button" hidden>Abmelden</button>
+      </div>
+    </section>
+
+    <p id="syncStatus" class="sync-status" role="status" aria-live="polite" hidden></p>
+    <p id="appError" class="app-error" role="alert" hidden></p>
+
+    <section id="game" class="game" aria-label="Bingo-Karte" hidden>
+      <div class="progress-card">
+        <div class="progress-heading">
+          <div>
+            <p class="section-kicker">DEIN FORTSCHRITT</p>
+            <p class="progress-count"><strong id="foundCount">0</strong> <span id="totalCount">/ 0 gefunden</span></p>
+          </div>
+          <div class="progress-actions">
+            <button id="printButton" class="button button-print" type="button">Drucken</button>
+            <button id="resetButton" class="button button-reset" type="button">Zurücksetzen</button>
+          </div>
+        </div>
+        <div id="progressTrack" class="progress-track" role="progressbar" aria-label="Bingo-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="progressFill" class="progress-fill"></span>
+        </div>
+        <p id="winMessage" class="win-message" role="status" aria-live="polite" hidden>🎉 BINGO! Alle Kennzeichen gefunden.</p>
+      </div>
+
+      <label class="search-box" for="searchInput">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="searchInput" type="search" placeholder="Kennzeichen oder Ort suchen" autocomplete="off">
+        <kbd class="search-hint" aria-hidden="true">⌕</kbd>
+      </label>
+
+      <p id="noResults" class="no-results" hidden>Keine passenden Kennzeichen gefunden.</p>
+      <div id="sections" class="sections"></div>
+    </section>
+
+    <footer class="page-footer">
+      <span class="footer-mark" aria-hidden="true">LP</span>
+      <p><a href="https://de.wikipedia.org/w/index.php?title=Kfz-Kennzeichen_%28%C3%96sterreich%29&amp;oldid=272409711" target="_blank" rel="noopener noreferrer">Datenquelle: Wikipedia · Stand des Abgleichs: 22.12.2026</a><br>Deine Markierungen sind privat und an dein Google-Konto gebunden.</p>
+    </footer>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
