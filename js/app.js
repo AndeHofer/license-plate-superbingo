@@ -112,20 +112,21 @@ function createFieldButton(field) {
   button.className = "field-card";
   button.dataset.fieldId = field.id;
   button.setAttribute("aria-pressed", "false");
-  const categoryLabel = field.category === "Diplomat"
+
+  const korpsRole = field.category === "Diplomat"
     ? "Diplomat"
     : field.category === "Konsul"
       ? "Konsul"
-      : field.category;
-  const accessibleRegion = field.type === "district"
-    ? REGION_NAMES[field.region] || field.region
-    : field.region;
-  const accessibleDetail = accessibleRegion
-    ? `; ${accessibleRegion}`
-    : categoryLabel
-      ? `; ${categoryLabel}`
       : "";
-  button.setAttribute("aria-label", `${field.code}: ${field.name}${accessibleDetail}`);
+  let accessibleDetail = "";
+  if (field.type === "district") accessibleDetail = REGION_NAMES[field.region] || field.region;
+  else if (field.type === "former-district") accessibleDetail = field.region;
+  else if (field.type === "former-special") {
+    accessibleDetail = field.category === "Alt"
+      ? "Auslaufendes Behördenkennzeichen"
+      : "Auslaufende Taxi- oder Mietwagenserie";
+  } else accessibleDetail = korpsRole || field.category || "";
+  button.setAttribute("aria-label", `${field.code}: ${field.name}${accessibleDetail ? `; ${accessibleDetail}` : ""}`);
 
   const code = document.createElement("span");
   code.className = "field-code";
@@ -138,8 +139,8 @@ function createFieldButton(field) {
   const detail = document.createElement("span");
   detail.className = "field-region";
   if (field.type === "former-district") detail.classList.add("field-note");
-  detail.hidden = field.type === "district";
-  detail.textContent = field.type === "special" ? categoryLabel : field.region || field.category;
+  detail.hidden = field.type === "district" || field.type === "former-special" || (field.type === "special" && !korpsRole);
+  detail.textContent = korpsRole || field.region || field.category || "";
 
   button.append(code, name, detail);
   button.addEventListener("click", () => toggleField(field.id));
@@ -233,7 +234,7 @@ function createFieldGrid(container, fields) {
   return grid;
 }
 
-function createSectionDivider(container, kicker, title, description) {
+function createSectionDivider(container, kicker, title) {
   const divider = document.createElement("div");
   divider.className = "section-divider";
 
@@ -244,26 +245,23 @@ function createSectionDivider(container, kicker, title, description) {
   const heading = document.createElement("h2");
   heading.textContent = title;
 
-  const copy = document.createElement("p");
-  copy.className = "section-description";
-  copy.textContent = description;
-
-  divider.append(label, heading, copy);
+  divider.append(label, heading);
   container.append(divider);
   return divider;
 }
 
 function buildBoard() {
   const districtFields = BINGO_FIELDS.filter((field) => field.type === "district");
-  const formerFields = BINGO_FIELDS.filter((field) => field.type === "former-district");
+  const formerDistrictFields = BINGO_FIELDS.filter((field) => field.type === "former-district");
+  const formerSpecialFields = BINGO_FIELDS.filter((field) => field.type === "former-special");
   const specialFields = BINGO_FIELDS.filter((field) => field.type === "special");
+  const historicalFields = [...formerDistrictFields, ...formerSpecialFields];
 
   const districtPanel = createTabView("districts", "Bezirke", districtFields);
   createSectionDivider(
     districtPanel,
     "AKTUELL",
     "Bezirks- und Stadtkennzeichen",
-    "Nach Bundesland gruppiert. Öffne ein Bundesland oder suche direkt nach Kürzel oder Ort.",
   );
 
   const regionOrder = [
@@ -282,29 +280,17 @@ function buildBoard() {
     createCategory(districtPanel, regionName, fields, false, "districts");
   }
 
-  const formerPanel = createTabView("former", "Ehemalige", formerFields);
-  createSectionDivider(
-    formerPanel,
-    "HISTORISCH",
-    "Ehemalige Bezirkskennzeichen",
-    "Diese Kürzel werden nicht mehr regulär vergeben; Nachfolgekennzeichen stehen auf den Karten.",
-  );
-  createFieldGrid(formerPanel, formerFields);
-
-  const specialPanel = createTabView("special", "Sonderfelder", specialFields);
+  const specialPanel = createTabView("special", "Sonder", specialFields);
   createSectionDivider(
     specialPanel,
     "SONDERKENNZEICHEN",
     "Sonderkennzeichen & besondere Tafeln",
-    "Nach Zweck gruppiert; historische Behörden- und Taxi-Serien stehen getrennt von heutigen Kennzeichen.",
   );
 
   const groupTitles = {
     Staat: "Behörden- und Staatskennzeichen",
-    Alt: "Auslaufende Behördenkennzeichen",
     Tafel: "Besondere Tafeltypen",
     "Taxi-Serien": "Aktuelle Taxi-Serien",
-    "Auslaufende Taxi-Serien": "Auslaufende Taxi-Serien",
   };
   const korpsRegionOrder = [
     "Burgenland",
@@ -328,15 +314,37 @@ function buildBoard() {
 
   const groups = [...new Set(SPECIAL_FIELDS.map(([, , category]) => category))];
   for (const group of groups) {
-    if (group === "Konsul") continue;
+    if (group === "Konsul" || group === "Alt" || group === "Auslaufende Taxi-Serien") continue;
     if (group === "Diplomat") {
       createCategory(specialPanel, "Diplomatische & konsularische Kennzeichen", korpsFields, false, "special");
       continue;
     }
 
     const fields = specialFields.filter((field) => field.category === group);
-    createCategory(specialPanel, groupTitles[group] || group, fields, false, "special");
+    if (fields.length > 0) createCategory(specialPanel, groupTitles[group] || group, fields, false, "special");
   }
+
+  const historicalPanel = createTabView("former", "Historisch", historicalFields);
+  createSectionDivider(
+    historicalPanel,
+    "HISTORISCH",
+    "Ehemalige und auslaufende Kennzeichen",
+  );
+  createCategory(historicalPanel, "Ehemalige Bezirkskennzeichen", formerDistrictFields, false, "former");
+  createCategory(
+    historicalPanel,
+    "Auslaufende Behördenkennzeichen",
+    formerSpecialFields.filter((field) => field.category === "Alt"),
+    false,
+    "former",
+  );
+  createCategory(
+    historicalPanel,
+    "Auslaufende Taxi-/Mietwagenserien",
+    formerSpecialFields.filter((field) => field.category === "Auslaufende Taxi-Serien"),
+    false,
+    "former",
+  );
 
   activeTabId = "districts";
   renderBoard();

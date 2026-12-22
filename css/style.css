@@ -39,7 +39,7 @@ button { color: inherit; }
   padding: 28px 0 24px;
 }
 
-.hero { padding: 16px 3px 22px; }
+.hero { padding: 16px 3px 11px; }
 .eyebrow,
 .section-kicker {
   margin: 0;
@@ -144,7 +144,7 @@ button { color: inherit; }
 .sync-status[data-state="error"] { background: #fff0ed; color: #852d23; }
 .app-error { border: 1px solid #f0c4bd; background: #fff0ed; color: #852d23; }
 
-.game { padding-top: 12px; }
+.game { padding-top: 6px; }
 .progress-card { position: sticky; z-index: 3; top: 6px; border-radius: 13px; padding: 8px 12px 9px; }
 .progress-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .progress-summary { display: flex; min-width: 0; align-items: baseline; gap: 8px; }
@@ -180,27 +180,27 @@ button { color: inherit; }
 .section-tab {
   display: flex;
   min-width: 0;
-  min-height: 44px;
+  min-height: 54px;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 4px;
   border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--surface);
-  padding: 5px 7px;
+  padding: 6px 4px;
   cursor: pointer;
   touch-action: manipulation;
 }
 .section-tab[aria-selected="true"] { border-color: var(--accent-dark); background: var(--accent); color: #fff; }
 .section-tab:focus-visible { outline: 3px solid rgb(198 64 50 / 32%); outline-offset: 3px; }
-.section-tab-label { min-width: 0; font-size: .68rem; font-weight: 800; line-height: 1.1; text-align: left; }
-.section-tab-count { flex: 0 0 auto; border-radius: 999px; background: #f0ede7; padding: 3px 5px; color: var(--muted); font-size: .58rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.section-tab-label { max-width: 100%; font-size: .68rem; font-weight: 800; line-height: 1.1; text-align: center; }
+.section-tab-count { flex: 0 0 auto; border-radius: 999px; background: #f0ede7; padding: 3px 6px; color: var(--muted); font-size: .58rem; font-weight: 700; line-height: 1; white-space: nowrap; }
 .section-tab[aria-selected="true"] .section-tab-count { background: rgb(255 255 255 / 18%); color: #fff; }
 .tab-panel { display: grid; gap: 11px; }
 .tab-panel[hidden] { display: none; }
 .section-divider { margin: 12px 3px 4px; }
 .section-divider h2 { margin: 5px 0 0; font-family: Manrope, system-ui, sans-serif; font-size: 1.18rem; letter-spacing: -.035em; }
-.section-description { max-width: 650px; margin: 5px 0 0; color: var(--muted); font-size: .79rem; line-height: 1.45; }
 .sections { display: grid; gap: 11px; }
 .category-section { overflow: clip; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
 .category-summary {
@@ -260,6 +260,7 @@ button { color: inherit; }
 @media (min-width: 600px) {
   .app-shell { width: min(100% - 48px, 920px); padding-top: 42px; }
   .hero { padding-bottom: 27px; }
+  .game { padding-top: 12px; }
   .account-card { flex-direction: row; align-items: center; justify-content: space-between; padding: 22px 24px; }
   .account-actions { justify-content: flex-end; }
   .progress-card { padding: 17px 20px 15px; }

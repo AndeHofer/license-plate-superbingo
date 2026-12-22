@@ -186,6 +186,6 @@ export const BINGO_FIELDS = [
     code,
     name,
     category,
-    type: "special",
+    type: ["Alt", "Auslaufende Taxi-Serien"].includes(category) ? "former-special" : "special",
   })),
 ];
