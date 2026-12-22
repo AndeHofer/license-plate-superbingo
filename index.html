@@ -16,7 +16,7 @@
 <body>
   <main class="app-shell">
     <header id="hero" class="hero">
-      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> AUSTRIA EDITION</p>
+      <p class="eyebrow"><span class="austria-mark" aria-hidden="true"></span> AUSTRIA EDITION</p>
       <h1>License Plate <span>Superbingo</span></h1>
     </header>
 
@@ -60,14 +60,14 @@
         <input id="searchInput" type="search" placeholder="Kennzeichen oder Ort suchen" autocomplete="off">
       </label>
 
-      <div class="game-actions">
-        <button id="resetButton" class="button button-reset" type="button">Zurücksetzen</button>
-        <button id="printButton" class="button button-print" type="button">Drucken</button>
-      </div>
-
       <p id="noResults" class="no-results" role="status" aria-live="polite" hidden>Keine Treffer in diesem Bereich.</p>
       <div id="sections" class="sections"></div>
     </section>
+
+    <div id="gameActions" class="game-actions" hidden>
+      <button id="resetButton" class="button button-reset" type="button">Zurücksetzen</button>
+      <button id="printButton" class="button button-print" type="button">Drucken</button>
+    </div>
 
     <footer class="page-footer">
       <span class="footer-mark" aria-hidden="true">LP</span>

@@ -24,6 +24,7 @@ const elements = {
   syncStatus: document.getElementById("syncStatus"),
   appError: document.getElementById("appError"),
   game: document.getElementById("game"),
+  gameActions: document.getElementById("gameActions"),
   foundCount: document.getElementById("foundCount"),
   totalCount: document.getElementById("totalCount"),
   progressTrack: document.getElementById("progressTrack"),
@@ -506,6 +507,7 @@ function clearUserState() {
   foundIds = new Set();
   pendingWrites = 0;
   elements.game.hidden = true;
+  elements.gameActions.hidden = true;
   elements.accountEmail.hidden = true;
   elements.accountEmail.textContent = "";
   elements.accountCard.classList.remove("account-card--signed-in");
@@ -516,11 +518,13 @@ function clearUserState() {
 function placeAccountCard(signedIn) {
   if (signedIn) {
     elements.game.insertAdjacentElement("afterend", elements.accountCard);
+    elements.accountCard.insertAdjacentElement("afterend", elements.syncStatus);
     elements.accountCard.classList.add("account-card--signed-in");
     return;
   }
 
   elements.hero.insertAdjacentElement("afterend", elements.accountCard);
+  elements.accountCard.insertAdjacentElement("afterend", elements.syncStatus);
   elements.accountCard.classList.remove("account-card--signed-in");
 }
 
@@ -549,11 +553,13 @@ function watchUserState(user) {
       );
       renderBoard();
       elements.game.hidden = false;
+      elements.gameActions.hidden = false;
       setSyncStatus("Gespeichert und synchronisiert", "saved");
       applySearch();
     },
     (error) => {
       elements.game.hidden = true;
+      elements.gameActions.hidden = true;
       setSyncStatus("Spielstand konnte nicht geladen werden", "error");
       showError(errorMessage(error));
     },
