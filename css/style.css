@@ -90,7 +90,6 @@ button { color: inherit; }
 .account-card--signed-in .section-kicker,
 .account-card--signed-in .account-message { display: none; }
 .account-card--signed-in .account-copy { min-width: 0; }
-.account-card--signed-in .account-copy h2 { margin: 0; font-size: .9rem; }
 .account-card--signed-in .account-email { margin-top: 2px; font-size: .72rem; }
 .account-card--signed-in .account-actions { flex: 0 0 auto; }
 .account-card--signed-in .button { min-height: 40px; padding-inline: 12px; font-size: .78rem; }
@@ -121,7 +120,20 @@ button { color: inherit; }
 .google-mark { display: grid; width: 21px; height: 21px; place-items: center; border: 1px solid #e6e6e6; border-radius: 50%; color: #4285f4; font-weight: 800; }
 .button-secondary { border-color: var(--line); background: transparent; }
 .button-secondary:hover { background: #f7f4ee; }
-.game-actions { display: flex; justify-content: flex-end; gap: 7px; margin: -5px 0 12px; }
+.game-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 11px 13px;
+}
+.game-actions-heading { flex: 1 1 auto; margin: 0; color: var(--muted); font-family: Manrope, system-ui, sans-serif; font-size: .82rem; font-weight: 800; }
+.game-action-buttons { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 .button-reset,
 .button-print { min-height: 36px; border-radius: 10px; padding: 0 12px; font-size: .74rem; }
 .button-reset { border-color: #ecd3ce; background: #fff8f6; color: var(--accent-dark); }
@@ -172,7 +184,7 @@ button { color: inherit; }
 .no-results { margin: 18px 4px; color: var(--muted); font-size: .86rem; text-align: center; }
 .section-tabs {
   display: grid;
-  width: min(100%, 620px);
+  width: 100%;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
   margin: 12px 0;
@@ -180,7 +192,7 @@ button { color: inherit; }
 .section-tab {
   display: grid;
   min-width: 0;
-  min-height: 58px;
+  min-height: 60px;
   grid-template-rows: auto auto;
   align-content: center;
   justify-items: center;
@@ -194,8 +206,8 @@ button { color: inherit; }
 }
 .section-tab[aria-selected="true"] { border-color: var(--accent-dark); background: var(--accent); color: #fff; }
 .section-tab:focus-visible { outline: 3px solid rgb(198 64 50 / 32%); outline-offset: 3px; }
-.section-tab-label { max-width: 100%; font-size: .68rem; font-weight: 800; line-height: 1.15; text-align: center; }
-.section-tab-count { justify-self: center; border-radius: 999px; background: #f0ede7; padding: 3px 6px; color: var(--muted); font-size: .58rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.section-tab-label { max-width: 100%; font-size: .78rem; font-weight: 800; line-height: 1.15; text-align: center; }
+.section-tab-count { justify-self: center; border-radius: 999px; background: #f0ede7; padding: 3px 7px; color: var(--muted); font-size: .64rem; font-weight: 700; line-height: 1; white-space: nowrap; }
 .section-tab[aria-selected="true"] .section-tab-count { background: rgb(255 255 255 / 18%); color: #fff; }
 .tab-panel { display: grid; gap: 11px; }
 .tab-panel[hidden] { display: none; }
@@ -262,6 +274,17 @@ button { color: inherit; }
   .hero { padding-bottom: 27px; }
   .hero h1 { margin-bottom: 8px; }
   .game { padding-top: 12px; }
+  .section-tab {
+    display: flex;
+    min-height: 50px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 13px;
+  }
+  .section-tab-label { font-size: .86rem; text-align: left; }
+  .section-tab-count { padding: 4px 8px; font-size: .68rem; }
   .account-card { flex-direction: row; align-items: center; justify-content: space-between; padding: 22px 24px; }
   .account-actions { justify-content: flex-end; }
   .progress-card { padding: 17px 20px 15px; }
@@ -273,6 +296,11 @@ button { color: inherit; }
 @media (min-width: 850px) {
   .app-shell { padding-top: 54px; }
   .field-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+  .app-shell { width: min(100% - 64px, 1120px); }
+  .field-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -281,7 +281,7 @@ function buildBoard() {
     createCategory(districtPanel, regionName, fields, false, "districts");
   }
 
-  const specialPanel = createTabView("special", "Sonder", specialFields);
+  const specialPanel = createTabView("special", "Sonderfelder", specialFields);
   createSectionDivider(
     specialPanel,
     "SONDERKENNZEICHEN",
@@ -516,7 +516,8 @@ function clearUserState() {
 
 function placeAccountCard(signedIn) {
   if (signedIn) {
-    elements.game.insertAdjacentElement("afterend", elements.accountCard);
+    elements.game.insertAdjacentElement("afterend", elements.gameActions);
+    elements.gameActions.insertAdjacentElement("afterend", elements.accountCard);
     elements.accountCard.insertAdjacentElement("afterend", elements.syncStatus);
     elements.accountCard.classList.add("account-card--signed-in");
     return;
@@ -531,7 +532,8 @@ function watchUserState(user) {
   clearUserState();
   activeUser = user;
   placeAccountCard(true);
-  elements.accountHeading.textContent = `Hallo, ${user.displayName || "Bingo-Spieler:in"}!`;
+  elements.accountHeading.textContent = "";
+  elements.accountHeading.hidden = true;
   elements.accountMessage.textContent = "Dein persönlicher Spielstand wird geladen und mit deinen Geräten synchronisiert.";
   elements.accountEmail.textContent = user.email || "Mit Google-Konto angemeldet";
   elements.accountEmail.hidden = false;
@@ -634,6 +636,7 @@ onAuthStateChanged(
 
     clearUserState();
     placeAccountCard(false);
+    elements.accountHeading.hidden = false;
     elements.accountHeading.textContent = "Mit Google anmelden";
     elements.accountMessage.textContent = "Melde dich an, damit dein Fortschritt sicher gespeichert und synchronisiert wird.";
     elements.signInButton.hidden = false;
