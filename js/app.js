@@ -81,10 +81,17 @@ function createFieldButton(field) {
   button.className = "field-card";
   button.dataset.fieldId = field.id;
   button.setAttribute("aria-pressed", "false");
-  button.setAttribute(
-    "aria-label",
-    `${field.code}: ${field.name}${field.region ? `; ${field.region}` : field.category ? `; ${field.category}` : ""}`,
-  );
+  const categoryLabel = field.category === "Diplomat"
+    ? "Diplomat"
+    : field.category === "Konsul"
+      ? "Konsul"
+      : field.category;
+  const accessibleDetail = field.region
+    ? `; ${field.region}`
+    : categoryLabel
+      ? `; ${categoryLabel}`
+      : "";
+  button.setAttribute("aria-label", `${field.code}: ${field.name}${accessibleDetail}`);
 
   const code = document.createElement("span");
   code.className = "field-code";
@@ -97,7 +104,7 @@ function createFieldButton(field) {
   const detail = document.createElement("span");
   detail.className = "field-region";
   if (field.type === "former-district") detail.classList.add("field-note");
-  detail.textContent = field.type === "special" ? field.category : field.region || field.category;
+  detail.textContent = field.type === "special" ? categoryLabel : field.region || field.category;
 
   button.append(code, name, detail);
   button.addEventListener("click", () => toggleField(field.id));
@@ -179,15 +186,39 @@ function buildBoard() {
 
   const groupTitles = {
     Staat: "Behörden- und Staatskennzeichen",
-    Diplomat: "Diplomatische Kennzeichen",
-    Konsul: "Konsularische Kennzeichen",
     Alt: "Auslaufende Behördenkennzeichen",
     Tafel: "Besondere Tafeltypen",
     "Taxi-Serien": "Aktuelle Taxi-Serien",
     "Auslaufende Taxi-Serien": "Auslaufende Taxi-Serien",
   };
+  const korpsRegionOrder = [
+    "Burgenland",
+    "Steiermark",
+    "Kärnten",
+    "Oberösterreich",
+    "Niederösterreich",
+    "Salzburg",
+    "Tirol",
+    "Vorarlberg",
+    "Wien",
+  ];
+  const korpsRank = new Map(korpsRegionOrder.map((region, index) => [region, index]));
+  const korpsFields = BINGO_FIELDS
+    .filter((field) => field.type === "special" && ["Diplomat", "Konsul"].includes(field.category))
+    .sort((left, right) => {
+      const regionDifference = korpsRank.get(left.name) - korpsRank.get(right.name);
+      if (regionDifference !== 0) return regionDifference;
+      return left.category === "Diplomat" ? -1 : 1;
+    });
+
   const groups = [...new Set(SPECIAL_FIELDS.map(([, , category]) => category))];
   for (const group of groups) {
+    if (group === "Konsul") continue;
+    if (group === "Diplomat") {
+      createCategory("Diplomatische & konsularische Kennzeichen", korpsFields, false);
+      continue;
+    }
+
     const fields = BINGO_FIELDS.filter((field) => field.type === "special" && field.category === group);
     createCategory(groupTitles[group] || group, fields, false);
   }
