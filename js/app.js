@@ -199,7 +199,7 @@ function createTabView(id, label, fields) {
   return panel;
 }
 
-function createCategory(container, title, fields, initiallyOpen, tabId) {
+function createCategory(container, title, fields, initiallyOpen, tabId, extraContent = null) {
   const details = document.createElement("details");
   details.className = "category-section";
   details.open = initiallyOpen;
@@ -221,7 +221,9 @@ function createCategory(container, title, fields, initiallyOpen, tabId) {
   grid.className = "field-grid";
   for (const field of fields) grid.append(createFieldButton(field));
 
-  details.append(summary, grid);
+  details.append(summary);
+  if (extraContent) details.append(extraContent);
+  details.append(grid);
   container.append(details);
   categoryViews.push({ details, fields, count, tabId });
   return details;
@@ -233,6 +235,35 @@ function createFieldGrid(container, fields) {
   for (const field of fields) grid.append(createFieldButton(field));
   container.append(grid);
   return grid;
+}
+
+function createSeriesPositionExample(descriptionText, examples) {
+  const example = document.createElement("div");
+  example.className = "category-example";
+
+  const label = document.createElement("span");
+  label.className = "category-example-label";
+  label.textContent = "BEISPIEL";
+
+  const description = document.createElement("p");
+  description.className = "category-example-description";
+  description.textContent = descriptionText;
+
+  const samples = document.createElement("div");
+  samples.className = "category-example-samples";
+  for (const [prefix, suffixText] of examples) {
+    const sample = document.createElement("span");
+    sample.className = "category-example-sample";
+    sample.append(document.createTextNode(`${prefix} `));
+
+    const suffix = document.createElement("strong");
+    suffix.textContent = suffixText;
+    sample.append(suffix);
+    samples.append(sample);
+  }
+
+  example.append(label, description, samples);
+  return example;
 }
 
 function createSectionDivider(container, kicker, title) {
@@ -281,7 +312,7 @@ function buildBoard() {
     createCategory(districtPanel, regionName, fields, false, "districts");
   }
 
-  const specialPanel = createTabView("special", "Sonderfelder", specialFields);
+  const specialPanel = createTabView("special", "Spezial", specialFields);
   createSectionDivider(
     specialPanel,
     "SONDERKENNZEICHEN",
@@ -291,7 +322,7 @@ function buildBoard() {
   const groupTitles = {
     Staat: "Behörden- und Staatskennzeichen",
     Tafel: "Besondere Tafeltypen",
-    "Taxi-Serien": "Aktuelle Taxi-Serien",
+    "Taxi-Serien": "Aktuelle Taxi-Endungen",
   };
   const korpsRegionOrder = [
     "Burgenland",
@@ -322,7 +353,13 @@ function buildBoard() {
     }
 
     const fields = specialFields.filter((field) => field.category === group);
-    if (fields.length > 0) createCategory(specialPanel, groupTitles[group] || group, fields, false, "special");
+    const extraContent = group === "Taxi-Serien"
+      ? createSeriesPositionExample(
+          "Die Taxi-Serie steht am Ende des Vormerkzeichens:",
+          [["W–123", "ATX"], ["SW–12", "ATX"]],
+        )
+      : null;
+    if (fields.length > 0) createCategory(specialPanel, groupTitles[group] || group, fields, false, "special", extraContent);
   }
 
   const historicalPanel = createTabView("former", "Historisch", historicalFields);
@@ -345,6 +382,10 @@ function buildBoard() {
     formerSpecialFields.filter((field) => field.category === "Auslaufende Taxi-Serien"),
     false,
     "former",
+    createSeriesPositionExample(
+      "Die Taxi- und Mietwagenserien stehen am Ende des Vormerkzeichens:",
+      [["S–123", "T"], ["P–123", "MW"]],
+    ),
   );
 
   activeTabId = "districts";
