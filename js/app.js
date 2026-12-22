@@ -432,7 +432,6 @@ function applySearch(autoSelectMatchingTab = true) {
     const categoryVisible = category.fields.filter((field) => fieldMatches(field, query)).length;
     category.details.hidden = categoryVisible === 0;
     if (query && categoryVisible > 0) category.details.open = true;
-    if (!query) category.details.open = category.details.dataset.defaultOpen === "true";
   }
 
   if (query && autoSelectMatchingTab && matchCounts.get(activeTabId) === 0) {
@@ -615,11 +614,9 @@ window.addEventListener("afterprint", () => {
   elements.searchInput.value = printSnapshot.query;
   activeTabId = printSnapshot.activeTabId;
   applySearch(false);
-  if (!printSnapshot.query) {
-    categoryViews.forEach(({ details }, index) => {
-      details.open = printSnapshot.openStates[index];
-    });
-  }
+  categoryViews.forEach(({ details }, index) => {
+    details.open = printSnapshot.openStates[index];
+  });
   printSnapshot = null;
 });
 
