@@ -163,13 +163,6 @@ export const SPECIAL_FIELDS = [
   ["Fiaker", "Nummerntafel für Pferdekutschen; in Wien seit 2011 wieder vorhanden", "Tafel"],
 ];
 
-export const AUSTRIA_MAP_LINKS = {
-  ME: {
-    label: "Bezirk Melk",
-    mapsQuery: "Bezirk Melk, Niederösterreich, Österreich",
-  },
-};
-
 export const BINGO_FIELDS = [
   ...DISTRICTS.map(([code, name, region]) => ({
     id: code,
@@ -194,3 +187,39 @@ export const BINGO_FIELDS = [
     type: ["Alt", "Auslaufende Taxi-Serien"].includes(category) ? "former-special" : "special",
   })),
 ];
+
+const AUSTRIA_MAP_REGIONS = {
+  B: "Burgenland",
+  K: "Kärnten",
+  "NÖ": "Niederösterreich",
+  "OÖ": "Oberösterreich",
+  S: "Salzburg",
+  ST: "Steiermark",
+  T: "Tirol",
+  V: "Vorarlberg",
+  W: "Wien",
+};
+
+const AUSTRIA_MAP_QUERY_OVERRIDES = {
+  BA: "Bad Aussee, Steiermark, Österreich",
+  E: "Eisenstadt und Rust, Burgenland, Österreich",
+  GB: "Gröbming, Steiermark, Österreich",
+  KG: "Klosterneuburg, Niederösterreich, Österreich",
+  W: "Wien, Österreich",
+};
+
+export const AUSTRIA_MAP_LINKS = Object.fromEntries(
+  BINGO_FIELDS
+    .filter((field) => field.type === "district")
+    .map((field) => {
+      const cityName = field.name.match(/^(.+?) \(Stadt(?:; auch (.+?))?\)$/);
+      const queryName = cityName
+        ? `Stadt ${cityName[1]}${cityName[2] ? `; ${cityName[2]}` : ""}`
+        : `Bezirk ${field.name}`;
+      return [field.id, {
+        label: field.name,
+        mapsQuery: AUSTRIA_MAP_QUERY_OVERRIDES[field.id]
+          || `${queryName}, ${AUSTRIA_MAP_REGIONS[field.region] || field.region}, Österreich`,
+      }];
+    }),
+);

@@ -1,5 +1,5 @@
 import { AUSTRIA_MAP_LINKS, BINGO_FIELDS, SPECIAL_FIELDS } from "./bingo-data.js";
-import { GERMANY_FIELDS } from "./germany-data.js";
+import { GERMANY_FIELDS, GERMANY_MAP_LINKS } from "./germany-data.js";
 import { auth, database } from "./firebase.js";
 import {
   GoogleAuthProvider,
@@ -214,7 +214,9 @@ function createFieldButton(field) {
   button.className = "field-card";
   button.dataset.fieldId = field.id;
   button.setAttribute("aria-pressed", "false");
-  const mapLink = activeEdition === "at" ? AUSTRIA_MAP_LINKS[field.id] : null;
+  const mapLink = activeEdition === "at"
+    ? AUSTRIA_MAP_LINKS[field.id]
+    : GERMANY_MAP_LINKS[field.id];
   if (mapLink) {
     button.dataset.hasMapLink = "true";
     button.setAttribute("aria-haspopup", "dialog");

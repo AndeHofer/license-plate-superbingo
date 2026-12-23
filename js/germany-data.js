@@ -829,3 +829,15 @@ export const GERMANY_FIELDS = [
     type: category === "Auslaufend" ? "former-special" : "special",
   })),
 ];
+
+export const GERMANY_MAP_LINKS = Object.fromEntries(
+  GERMANY_FIELDS
+    .filter((field) => field.type === "district")
+    .map((field) => {
+      const queryName = field.name.replace(/;\s*auch [^;]+$/i, "");
+      return [field.id, {
+        label: field.name,
+        mapsQuery: `${queryName}, ${field.region}, Deutschland`,
+      }];
+    }),
+);
