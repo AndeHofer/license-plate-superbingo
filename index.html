@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f3ed">
-  <meta name="description" content="Österreichisches Kennzeichen-Bingo mit persönlichem, geräteübergreifend synchronisiertem Spielstand.">
+  <meta name="description" content="Kennzeichen-Bingo für Österreich und Deutschland mit persönlichem, geräteübergreifend synchronisiertem Spielstand.">
   <meta name="robots" content="noindex, nofollow">
   <title>License Plate Superbingo</title>
   <link rel="stylesheet" href="css/style.css">
@@ -16,15 +16,22 @@
 <body>
   <main class="app-shell">
     <header id="hero" class="hero">
-      <p class="eyebrow"><span class="austria-mark" aria-hidden="true"></span> AUSTRIA EDITION</p>
+      <p class="eyebrow"><span id="editionMark" class="edition-mark edition-mark--at" aria-hidden="true"></span> <span id="editionName">AUSTRIA EDITION</span></p>
       <h1>License Plate <span>Superbingo</span></h1>
+      <div class="edition-picker" role="group" aria-label="Edition auswählen">
+        <p class="section-kicker">EDITION</p>
+        <div class="edition-options">
+          <button id="editionAt" class="edition-button" type="button" aria-pressed="true"><span class="edition-flag edition-mark--at" aria-hidden="true"></span> Österreich</button>
+          <button id="editionDe" class="edition-button" type="button" aria-pressed="false"><span class="edition-flag edition-mark--de" aria-hidden="true"></span> Deutschland</button>
+        </div>
+      </div>
     </header>
 
     <section id="accountCard" class="account-card" aria-labelledby="account-heading">
       <div class="account-copy">
         <p class="section-kicker">DEIN SPIELSTAND</p>
-        <h2 id="account-heading">Mit Google anmelden</h2>
-        <p id="authMessage" class="account-message" role="status" aria-live="polite">Melde dich an, damit dein Fortschritt sicher gespeichert und synchronisiert wird.</p>
+        <h2 id="account-heading">Spielstand synchronisieren</h2>
+        <p id="authMessage" class="account-message" role="status" aria-live="polite">Melde dich mit Google oder per E-Mail-Link an, damit dein Fortschritt sicher gespeichert und synchronisiert wird.</p>
         <p id="accountEmail" class="account-email" hidden></p>
       </div>
       <div class="account-actions">
@@ -32,6 +39,14 @@
           <span class="google-mark" aria-hidden="true">G</span>
           <span>Mit Google anmelden</span>
         </button>
+        <div id="emailLogin" class="email-login">
+          <label for="emailInput">Oder per E-Mail-Link anmelden</label>
+          <div class="email-login-row">
+            <input id="emailInput" type="email" autocomplete="email" placeholder="E-Mail-Adresse">
+            <button id="sendEmailLinkButton" class="button button-secondary" type="button">Link senden</button>
+          </div>
+          <p id="emailLinkMessage" class="auth-hint" role="status" aria-live="polite"></p>
+        </div>
         <button id="signOutButton" class="button button-secondary" type="button" hidden>Abmelden</button>
       </div>
     </section>
@@ -78,18 +93,24 @@
         <details class="footer-details">
           <summary class="footer-summary">
             <span class="footer-summary-label">DATENBASIS</span>
-            <span>Wikipedia · Kfz-Kennzeichen (Österreich)</span>
+            <span id="footerSourceLabel">Wikipedia · Kfz-Kennzeichen (Österreich)</span>
           </summary>
           <div class="footer-details-content">
-            <p class="footer-attribution">
-              <a href="https://de.wikipedia.org/w/index.php?title=Kfz-Kennzeichen_%28%C3%96sterreich%29&amp;oldid=272409711" target="_blank" rel="noopener noreferrer">Wikipedia-Mitwirkende: „Kfz-Kennzeichen (Österreich)“</a>
-              <span>Version vom 23.11.2026 · geprüft am 22.12.2026</span>
-            </p>
-            <p class="footer-license">
-              Für dieses Bingo ausgewählt, gekürzt, geprüft und neu gruppiert. Der zugrunde liegende Wikipedia-Text steht unter
-              <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>;
-              die <a href="https://de.wikipedia.org/w/index.php?title=Kfz-Kennzeichen_%28%C3%96sterreich%29&amp;action=history" target="_blank" rel="noopener noreferrer">Versionsgeschichte</a> nennt die Mitwirkenden.
-            </p>
+            <div id="footerAt" class="footer-details-content">
+              <p class="footer-attribution">
+                <a href="https://de.wikipedia.org/w/index.php?title=Kfz-Kennzeichen_%28%C3%96sterreich%29&amp;oldid=272409711" target="_blank" rel="noopener noreferrer">Wikipedia-Mitwirkende: „Kfz-Kennzeichen (Österreich)“</a>
+                <span>Version vom 23.11.2026 · geprüft am 22.12.2026</span>
+              </p>
+              <p class="footer-license">
+                Für dieses Bingo ausgewählt, gekürzt, geprüft und neu gruppiert. Der zugrunde liegende Wikipedia-Text steht unter
+                <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>;
+                die <a href="https://de.wikipedia.org/w/index.php?title=Kfz-Kennzeichen_%28%C3%96sterreich%29&amp;action=history" target="_blank" rel="noopener noreferrer">Versionsgeschichte</a> nennt die Mitwirkenden.
+              </p>
+            </div>
+            <div id="footerDe" class="footer-details-content" hidden>
+              <p>Ortskürzel: <a href="https://www.kba.de/SharedDocs/Downloads/DE/Presse/kfz_kennzeichenliste_faltblatt.pdf?__blob=publicationFile&amp;v=9" target="_blank" rel="noopener noreferrer">Kraftfahrt-Bundesamt, Stand 05.12.2026</a>.</p>
+              <p>Zusätzliche Zuordnungen und Herleitungen: Wikipedia-Mitwirkende, <a href="https://de.wikipedia.org/w/index.php?title=Liste_der_Kfz-Kennzeichen_in_Deutschland&amp;oldid=273002130" target="_blank" rel="noopener noreferrer">„Liste der Kfz-Kennzeichen in Deutschland“</a> (12.12.2026), ausgewählt und gekürzt. Text unter <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>; die <a href="https://de.wikipedia.org/w/index.php?title=Liste_der_Kfz-Kennzeichen_in_Deutschland&amp;action=history" target="_blank" rel="noopener noreferrer">Versionsgeschichte</a> nennt die Mitwirkenden.</p>
+            </div>
             <p class="footer-privacy">Deine Markierungen sind privat und an dein Google-Konto gebunden.</p>
           </div>
         </details>

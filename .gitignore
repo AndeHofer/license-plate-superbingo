@@ -19,3 +19,4 @@ webpack.config.dev.js
 webpack.config.prod.js
 img/.gitkeep
 js/vendor/.gitkeep
+AGENTS.md

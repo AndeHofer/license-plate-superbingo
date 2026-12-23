@@ -1,8 +1,12 @@
 import { BINGO_FIELDS, SPECIAL_FIELDS } from "./bingo-data.js";
+import { GERMANY_FIELDS } from "./germany-data.js";
 import { auth, database } from "./firebase.js";
 import {
   GoogleAuthProvider,
+  isSignInWithEmailLink,
   onAuthStateChanged,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
   signInWithPopup,
   signOut,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
@@ -11,15 +15,27 @@ import {
   ref,
   remove,
   set,
+  update,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
 const elements = {
   hero: document.getElementById("hero"),
+  editionAt: document.getElementById("editionAt"),
+  editionDe: document.getElementById("editionDe"),
+  editionName: document.getElementById("editionName"),
+  editionMark: document.getElementById("editionMark"),
+  footerAt: document.getElementById("footerAt"),
+  footerDe: document.getElementById("footerDe"),
+  footerSourceLabel: document.getElementById("footerSourceLabel"),
   accountCard: document.getElementById("accountCard"),
   accountHeading: document.getElementById("account-heading"),
   accountMessage: document.getElementById("authMessage"),
   accountEmail: document.getElementById("accountEmail"),
   signInButton: document.getElementById("signInButton"),
+  emailInput: document.getElementById("emailInput"),
+  sendEmailLinkButton: document.getElementById("sendEmailLinkButton"),
+  emailLinkMessage: document.getElementById("emailLinkMessage"),
+  emailLogin: document.getElementById("emailLogin"),
   signOutButton: document.getElementById("signOutButton"),
   syncStatus: document.getElementById("syncStatus"),
   appError: document.getElementById("appError"),
@@ -38,7 +54,13 @@ const elements = {
   sections: document.getElementById("sections"),
 };
 
-const fieldById = new Map(BINGO_FIELDS.map((field) => [field.id, field]));
+const EDITIONS = {
+  at: { label: "Österreich", heading: "AUSTRIA EDITION", fields: BINGO_FIELDS, foundPath: "found" },
+  de: { label: "Deutschland", heading: "GERMANY EDITION", fields: GERMANY_FIELDS, foundPath: "germany/found" },
+};
+let activeEdition = new URL(window.location.href).searchParams.get("edition") === "de" ? "de" : "at";
+let editionFields = EDITIONS[activeEdition].fields;
+let fieldById = new Map(editionFields.map((field) => [field.id, field]));
 const REGION_NAMES = {
   B: "Burgenland",
   K: "Kärnten",
@@ -57,7 +79,8 @@ let activeTabId = "districts";
 let activeUser = null;
 let foundIds = new Set();
 let stopFoundListener = null;
-let pendingWrites = 0;
+let listenerGeneration = 0;
+let writeStates = { at: { pending: 0 }, de: { pending: 0 } };
 let syncStatusTimeout = null;
 
 function showError(message) {
@@ -96,6 +119,18 @@ function errorMessage(error) {
       return "Die Anmeldung wurde geschlossen, bevor sie abgeschlossen war.";
     case "auth/popup-blocked":
       return "Der Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups für diese Website und versuche es erneut.";
+    case "auth/invalid-action-code":
+      return "Der Anmeldelink ist ungültig oder wurde bereits verwendet.";
+    case "auth/expired-action-code":
+      return "Der Anmeldelink ist abgelaufen. Fordere bitte einen neuen Link an.";
+    case "auth/invalid-email":
+      return "Diese E-Mail-Adresse ist nicht gültig.";
+    case "auth/too-many-requests":
+      return "Zu viele Anfragen. Warte bitte kurz und versuche es später erneut.";
+    case "auth/operation-not-allowed":
+      return "Die E-Mail-Link-Anmeldung ist in Firebase noch nicht vollständig aktiviert.";
+    case "auth/email-already-in-use":
+      return "Diese E-Mail-Adresse ist bereits mit einer anderen Anmeldemethode verknüpft.";
     case "auth/unauthorized-domain":
       return "Diese Website-Domain ist in Firebase nicht freigegeben. Ergänze den Hostnamen unter Authentication → Settings → Authorized domains.";
     case "auth/network-request-failed":
@@ -119,14 +154,22 @@ function createFieldButton(field) {
     : field.category === "Konsul"
       ? "Konsul"
       : "";
+  const multiRegion = activeEdition === "de" && field.type === "district" && field.region.includes(", ");
   let accessibleDetail = "";
-  if (field.type === "district") accessibleDetail = REGION_NAMES[field.region] || field.region;
-  else if (field.type === "former-district") accessibleDetail = field.region;
+  if (field.type === "district") {
+    accessibleDetail = REGION_NAMES[field.region] || field.region;
+    if (multiRegion) accessibleDetail += `; Feld unter ${field.region.split(", ")[0]}`;
+  }
+  else if (field.type === "former-district") accessibleDetail = activeEdition === "de"
+    ? `Auslaufend; ${field.region}; heute ${field.successor}`
+    : field.region;
   else if (field.type === "former-special") {
     accessibleDetail = field.category === "Alt"
       ? "Auslaufendes Behördenkennzeichen"
       : "Auslaufende Taxi- oder Mietwagenserie";
   } else accessibleDetail = korpsRole || field.category || "";
+  const fieldDetail = field.detail || "";
+  if (fieldDetail) accessibleDetail = [accessibleDetail, fieldDetail].filter(Boolean).join("; ");
   button.setAttribute("aria-label", `${field.code}: ${field.name}${accessibleDetail ? `; ${accessibleDetail}` : ""}`);
 
   const code = document.createElement("span");
@@ -139,9 +182,13 @@ function createFieldButton(field) {
 
   const detail = document.createElement("span");
   detail.className = "field-region";
-  if (field.type === "former-district") detail.classList.add("field-note");
-  detail.hidden = field.type === "district" || field.type === "former-special" || (field.type === "special" && !korpsRole);
-  detail.textContent = korpsRole || field.region || field.category || "";
+  if (field.type === "former-district" || multiRegion) detail.classList.add("field-note");
+  detail.hidden = (field.type === "district" && !multiRegion)
+    || (field.type === "former-special" && !field.detail) || (field.type === "special" && !korpsRole && !field.detail);
+  if (multiRegion) detail.textContent = `${field.region} · Feld unter ${field.region.split(", ")[0]}`;
+  else if (activeEdition === "de" && field.type === "former-district") detail.textContent = `Auslaufend · heute ${field.successor}`;
+  else if (field.detail) detail.textContent = field.detail;
+  else detail.textContent = korpsRole || field.region || field.category || "";
 
   button.append(code, name, detail);
   button.addEventListener("click", () => toggleField(field.id));
@@ -266,7 +313,14 @@ function createSeriesPositionExample(descriptionText, examples) {
   return example;
 }
 
-function createSectionDivider(container, kicker, title) {
+function createCategoryNote(text) {
+  const note = document.createElement("p");
+  note.className = "category-note";
+  note.textContent = text;
+  return note;
+}
+
+function createSectionDivider(container, kicker, title, noteText = "") {
   const divider = document.createElement("div");
   divider.className = "section-divider";
 
@@ -278,11 +332,17 @@ function createSectionDivider(container, kicker, title) {
   heading.textContent = title;
 
   divider.append(label, heading);
+  if (noteText) {
+    const note = document.createElement("p");
+    note.className = "section-note";
+    note.textContent = noteText;
+    divider.append(note);
+  }
   container.append(divider);
   return divider;
 }
 
-function buildBoard() {
+function buildAustriaBoard() {
   const districtFields = BINGO_FIELDS.filter((field) => field.type === "district");
   const formerDistrictFields = BINGO_FIELDS.filter((field) => field.type === "former-district");
   const formerSpecialFields = BINGO_FIELDS.filter((field) => field.type === "former-special");
@@ -317,6 +377,7 @@ function buildBoard() {
     specialPanel,
     "SONDERKENNZEICHEN",
     "Sonderkennzeichen & besondere Tafeln",
+    "Ein Fahrzeug kann mehrere passende Felder erfüllen, etwa Bezirk und Sondertafel.",
   );
 
   const groupTitles = {
@@ -348,15 +409,22 @@ function buildBoard() {
   for (const group of groups) {
     if (group === "Konsul" || group === "Alt" || group === "Auslaufende Taxi-Serien") continue;
     if (group === "Diplomat") {
-      createCategory(specialPanel, "Diplomatische & konsularische Kennzeichen", korpsFields, false, "special");
+      createCategory(
+        specialPanel,
+        "Diplomatische & konsularische Kennzeichen",
+        korpsFields,
+        false,
+        "special",
+        createCategoryNote("Ein Bindestrich ersetzt das Wappen: GD– steht für Diplomaten in der Steiermark, GD mit Wappen für Gmünd."),
+      );
       continue;
     }
 
     const fields = specialFields.filter((field) => field.category === group);
     const extraContent = group === "Taxi-Serien"
       ? createSeriesPositionExample(
-          "Die Taxi-Serie steht am Ende des Vormerkzeichens:",
-          [["W–123", "ATX"], ["SW–12", "ATX"]],
+          "Der ganze Buchstabenblock zählt: TX und ATX sind verschiedene Serien.",
+          [["W–1234", "TX"], ["W–123", "ATX"]],
         )
       : null;
     if (fields.length > 0) createCategory(specialPanel, groupTitles[group] || group, fields, false, "special", extraContent);
@@ -383,12 +451,66 @@ function buildBoard() {
     false,
     "former",
     createSeriesPositionExample(
-      "Die Taxi- und Mietwagenserien stehen am Ende des Vormerkzeichens:",
+      "T zählt hier nur als Salzburger Taxi-Serie, MW als ehemalige Mietwagenserie. Die Endung allein belegt den Zweck nicht überall.",
       [["S–123", "T"], ["P–123", "MW"]],
     ),
   );
 
+}
+
+function buildGermanyBoard() {
+  const regionOrder = [
+    "Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hessen",
+    "Mecklenburg-Vorpommern", "Niedersachsen", "Nordrhein-Westfalen", "Rheinland-Pfalz",
+    "Saarland", "Sachsen", "Sachsen-Anhalt", "Schleswig-Holstein", "Thüringen",
+  ];
+  const districts = editionFields.filter((field) => field.type === "district");
+  const former = editionFields.filter((field) => field.type === "former-district");
+  const special = editionFields.filter((field) => ["special", "former-special"].includes(field.type));
+  const districtPanel = createTabView("districts", "Ortskürzel", districts);
+  createSectionDivider(districtPanel, "AKTUELL", "Stadt- und Landkreiskennzeichen");
+  const formerPanel = createTabView("former", "Auslaufend", former);
+  createSectionDivider(formerPanel, "AUSLAUFEND", "Frühere Ortskennzeichen");
+  const specialPanel = createTabView("special", "Spezial", special);
+  createSectionDivider(
+    specialPanel,
+    "SONDERKENNZEICHEN",
+    "Besondere deutsche Kennzeichen",
+    "Ein Fahrzeug kann mehrere passende Felder erfüllen, etwa Ortskürzel und H-Kennzeichen.",
+  );
+  const specialGroupOrder = [
+    ["Sondertafeln", "Besondere Tafeln und Zusätze"],
+    ["Bund, Behörden & Militär", "Bund, Behörden und Militär"],
+    ["Länderkennzeichen", "Landeskennzeichen"],
+    ["Diplomat", "Diplomatie und internationale Organisationen"],
+    ["Konsul", "Konsul-Zusatzschild"],
+    ["Auslaufend", "Auslaufende Sonderkennzeichen"],
+  ];
+  for (const [category, title] of specialGroupOrder) {
+    const fields = special.filter((field) => field.category === category);
+    if (fields.length) createCategory(specialPanel, title, fields, false, "special");
+  }
+
+  for (const region of regionOrder) {
+    // BK belongs to two states but is one observable code and therefore one field.
+    const inRegion = (field) => field.region.split(", ")[0] === region;
+    const currentFields = districts.filter(inRegion);
+    const formerFields = former.filter(inRegion);
+    if (currentFields.length) createCategory(districtPanel, region, currentFields, false, "districts");
+    if (formerFields.length) createCategory(formerPanel, region, formerFields, false, "former");
+  }
+}
+
+function buildBoard() {
+  fieldButtons.clear();
+  categoryViews.length = 0;
+  tabViews.length = 0;
+  elements.sectionTabs.replaceChildren();
+  elements.sections.replaceChildren();
   activeTabId = "districts";
+  if (activeEdition === "de") buildGermanyBoard();
+  else buildAustriaBoard();
+  elements.sectionTabs.style.gridTemplateColumns = `repeat(${tabViews.length}, minmax(0, 1fr))`;
   renderBoard();
 }
 
@@ -397,7 +519,7 @@ function renderBoard() {
     button.setAttribute("aria-pressed", String(foundIds.has(id)));
   }
 
-  const total = BINGO_FIELDS.length;
+  const total = editionFields.length;
   const found = Math.min(foundIds.size, total);
   const percent = total === 0 ? 0 : Math.round((found / total) * 100);
   elements.foundCount.textContent = String(found);
@@ -438,7 +560,7 @@ function fieldMatches(field, query) {
   if (!query) return true;
   const regionName = field.type === "district" ? REGION_NAMES[field.region] || "" : "";
   const searchable = normalizeText(
-    `${field.code} ${field.name} ${field.region || ""} ${regionName} ${field.category || ""}`,
+    `${field.code} ${field.name} ${field.region || ""} ${regionName} ${field.category || ""} ${field.detail || ""} ${field.origin || ""} ${field.successor || ""}`,
   );
   return searchable.includes(query);
 }
@@ -498,64 +620,64 @@ function applySearch(autoSelectMatchingTab = true) {
   elements.noResults.hidden = !query || activeMatches > 0;
 }
 
-function databaseFoundRef(user = activeUser) {
-  return ref(database, `users/${user.uid}/found`);
+function databaseFoundRef(user = activeUser, edition = activeEdition) {
+  return ref(database, `users/${user.uid}/${EDITIONS[edition].foundPath}`);
+}
+
+async function saveChange(user, edition, operation, successMessage) {
+  const state = writeStates[edition];
+  if (state.pending === 0) state.failed = false;
+  state.pending += 1;
+  if (activeEdition === edition) setSyncStatus("Änderung wird synchronisiert …", "saving");
+  try {
+    await operation();
+    if (activeUser !== user || writeStates[edition] !== state) return;
+    state.pending -= 1;
+    if (activeEdition === edition && state.pending === 0) {
+      if (state.failed) setSyncStatus("Synchronisierung fehlgeschlagen", "error");
+      else setSyncStatus(successMessage, "saved");
+    }
+  } catch (error) {
+    if (activeUser !== user || writeStates[edition] !== state) return;
+    state.pending = Math.max(0, state.pending - 1);
+    state.failed = true;
+    if (activeEdition === edition) setSyncStatus("Synchronisierung fehlgeschlagen", "error");
+    showError(`${EDITIONS[edition].label}: ${errorMessage(error)}`);
+  }
 }
 
 async function toggleField(fieldId) {
   if (!activeUser || !fieldById.has(fieldId)) return;
   const user = activeUser;
-
+  const edition = activeEdition;
   const shouldMark = !foundIds.has(fieldId);
   if (shouldMark) foundIds.add(fieldId);
   else foundIds.delete(fieldId);
   renderBoard();
 
-  pendingWrites += 1;
-  setSyncStatus("Änderung wird synchronisiert …", "saving");
-  try {
-    const fieldRef = ref(database, `users/${user.uid}/found/${fieldId}`);
-    if (shouldMark) await set(fieldRef, true);
-    else await remove(fieldRef);
-    if (activeUser !== user) return;
-    pendingWrites -= 1;
-    if (pendingWrites === 0) setSyncStatus("Gespeichert und synchronisiert", "saved");
-  } catch (error) {
-    if (activeUser !== user) return;
-    pendingWrites = Math.max(0, pendingWrites - 1);
-    setSyncStatus("Synchronisierung fehlgeschlagen", "error");
-    showError(errorMessage(error));
-  }
+  const fieldRef = ref(database, `users/${user.uid}/${EDITIONS[edition].foundPath}/${fieldId}`);
+  await saveChange(user, edition, () => shouldMark ? set(fieldRef, true) : remove(fieldRef), "Gespeichert und synchronisiert");
 }
 
 async function resetBoard() {
   if (!activeUser || foundIds.size === 0) return;
-  if (!window.confirm("Wirklich alle deine Markierungen löschen?")) return;
   const user = activeUser;
-
+  const edition = activeEdition;
+  if (!window.confirm(`Wirklich alle Markierungen für ${EDITIONS[edition].label} löschen?`)) return;
+  const removals = Object.fromEntries([...foundIds].map((id) => [id, null]));
   foundIds.clear();
   renderBoard();
-  pendingWrites += 1;
-  setSyncStatus("Spielstand wird zurückgesetzt …", "saving");
-  try {
-    await remove(databaseFoundRef(user));
-    if (activeUser !== user) return;
-    pendingWrites -= 1;
-    if (pendingWrites === 0) setSyncStatus("Spielstand zurückgesetzt", "saved");
-  } catch (error) {
-    if (activeUser !== user) return;
-    pendingWrites = Math.max(0, pendingWrites - 1);
-    setSyncStatus("Zurücksetzen fehlgeschlagen", "error");
-    showError(errorMessage(error));
-  }
+  // Only known fields are removed; unrecognized legacy values remain untouched.
+  await saveChange(user, edition, () => update(databaseFoundRef(user, edition), removals), "Spielstand zurückgesetzt");
 }
 
 function clearUserState() {
+  listenerGeneration += 1;
   if (stopFoundListener) stopFoundListener();
   stopFoundListener = null;
   activeUser = null;
   foundIds = new Set();
-  pendingWrites = 0;
+  writeStates = { at: { pending: 0 }, de: { pending: 0 } };
   elements.game.hidden = true;
   elements.gameActions.hidden = true;
   elements.accountEmail.hidden = true;
@@ -566,6 +688,7 @@ function clearUserState() {
 }
 
 function placeAccountCard(signedIn) {
+  elements.emailLogin.hidden = signedIn;
   if (signedIn) {
     elements.game.insertAdjacentElement("afterend", elements.gameActions);
     elements.gameActions.insertAdjacentElement("afterend", elements.accountCard);
@@ -577,6 +700,47 @@ function placeAccountCard(signedIn) {
   elements.hero.insertAdjacentElement("afterend", elements.accountCard);
   elements.accountCard.insertAdjacentElement("afterend", elements.syncStatus);
   elements.accountCard.classList.remove("account-card--signed-in");
+}
+
+function watchEditionState(user) {
+  listenerGeneration += 1;
+  const generation = listenerGeneration;
+  const edition = activeEdition;
+  if (stopFoundListener) stopFoundListener();
+  stopFoundListener = null;
+  foundIds = new Set();
+  elements.game.hidden = true;
+  elements.gameActions.hidden = true;
+  renderBoard();
+  setSyncStatus("Spielstand wird geladen …");
+
+  stopFoundListener = onValue(
+    databaseFoundRef(user, edition),
+    (snapshot) => {
+      if (generation !== listenerGeneration || activeUser !== user || activeEdition !== edition) return;
+      const stored = snapshot.val();
+      const values = stored && typeof stored === "object" ? Object.entries(stored) : [];
+      foundIds = new Set(
+        values
+          .filter(([id, marked]) => marked === true && fieldById.has(id))
+          .map(([id]) => id),
+      );
+      renderBoard();
+      elements.game.hidden = false;
+      elements.gameActions.hidden = false;
+      if (writeStates[edition].pending > 0) setSyncStatus("Änderung wird synchronisiert …", "saving");
+      else if (writeStates[edition].failed) setSyncStatus("Synchronisierung fehlgeschlagen", "error");
+      else setSyncStatus("Gespeichert und synchronisiert", "saved");
+      applySearch();
+    },
+    (error) => {
+      if (generation !== listenerGeneration || activeUser !== user || activeEdition !== edition) return;
+      elements.game.hidden = true;
+      elements.gameActions.hidden = true;
+      setSyncStatus("Spielstand konnte nicht geladen werden", "error");
+      showError(errorMessage(error));
+    },
+  );
 }
 
 function watchUserState(user) {
@@ -591,31 +755,7 @@ function watchUserState(user) {
   elements.signInButton.hidden = true;
   elements.signOutButton.hidden = false;
   clearError();
-  setSyncStatus("Spielstand wird geladen …");
-
-  stopFoundListener = onValue(
-    databaseFoundRef(user),
-    (snapshot) => {
-      const stored = snapshot.val();
-      const values = stored && typeof stored === "object" ? Object.entries(stored) : [];
-      foundIds = new Set(
-        values
-          .filter(([id, marked]) => marked === true && fieldById.has(id))
-          .map(([id]) => id),
-      );
-      renderBoard();
-      elements.game.hidden = false;
-      elements.gameActions.hidden = false;
-      setSyncStatus("Gespeichert und synchronisiert", "saved");
-      applySearch();
-    },
-    (error) => {
-      elements.game.hidden = true;
-      elements.gameActions.hidden = true;
-      setSyncStatus("Spielstand konnte nicht geladen werden", "error");
-      showError(errorMessage(error));
-    },
-  );
+  watchEditionState(user);
 }
 
 async function handleSignIn() {
@@ -632,6 +772,56 @@ async function handleSignIn() {
   }
 }
 
+async function sendEmailLink() {
+  clearError();
+  const email = elements.emailInput.value.trim();
+  if (!email) {
+    elements.emailLinkMessage.textContent = "Gib bitte zuerst deine E-Mail-Adresse ein.";
+    elements.emailInput.focus();
+    return;
+  }
+
+  elements.sendEmailLinkButton.disabled = true;
+  elements.emailLinkMessage.textContent = "Anmeldelink wird gesendet …";
+  try {
+    const actionCodeSettings = {
+      url: window.location.origin + window.location.pathname + window.location.search,
+      handleCodeInApp: true,
+    };
+    await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+    window.sessionStorage.setItem("emailForSignIn", email);
+    elements.emailLinkMessage.textContent = "Der Link wurde gesendet. Prüfe bitte dein E-Mail-Postfach.";
+  } catch (error) {
+    elements.emailLinkMessage.textContent = "";
+    showError(errorMessage(error));
+  } finally {
+    elements.sendEmailLinkButton.disabled = false;
+  }
+}
+
+async function completeEmailLinkSignIn() {
+  if (!isSignInWithEmailLink(auth, window.location.href)) return;
+
+  let email = window.sessionStorage.getItem("emailForSignIn");
+  if (!email) {
+    email = window.prompt("Gib bitte die E-Mail-Adresse ein, an die der Link gesendet wurde:");
+  }
+  if (!email) {
+    showError("Ohne die E-Mail-Adresse kann die Anmeldung nicht abgeschlossen werden.");
+    return;
+  }
+
+  try {
+    await signInWithEmailLink(auth, email, window.location.href);
+    window.sessionStorage.removeItem("emailForSignIn");
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.search = cleanUrl.searchParams.get("edition") === "de" ? "?edition=de" : "";
+    window.history.replaceState(null, "", cleanUrl);
+  } catch (error) {
+    showError(errorMessage(error));
+  }
+}
+
 async function handleSignOut() {
   clearError();
   elements.signOutButton.disabled = true;
@@ -644,7 +834,52 @@ async function handleSignOut() {
   }
 }
 
+function updateEditionPresentation() {
+  document.documentElement.dataset.edition = activeEdition;
+  elements.editionAt.setAttribute("aria-pressed", String(activeEdition === "at"));
+  elements.editionDe.setAttribute("aria-pressed", String(activeEdition === "de"));
+  elements.editionName.textContent = EDITIONS[activeEdition].heading;
+  elements.editionMark.className = `edition-mark edition-mark--${activeEdition}`;
+  elements.footerAt.hidden = activeEdition !== "at";
+  elements.footerDe.hidden = activeEdition !== "de";
+  elements.footerSourceLabel.textContent = activeEdition === "de"
+    ? "KBA & Wikipedia · Kfz-Kennzeichen (Deutschland)"
+    : "Wikipedia · Kfz-Kennzeichen (Österreich)";
+}
+
+function switchEdition(edition, updateUrl = true) {
+  if (!EDITIONS[edition] || edition === activeEdition) return;
+  activeEdition = edition;
+  editionFields = EDITIONS[edition].fields;
+  fieldById = new Map(editionFields.map((field) => [field.id, field]));
+  foundIds = new Set();
+  elements.searchInput.value = "";
+  clearError();
+  updateEditionPresentation();
+  buildBoard();
+  if (updateUrl) {
+    const url = new URL(window.location.href);
+    if (edition === "de") url.searchParams.set("edition", "de");
+    else url.searchParams.delete("edition");
+    window.history.pushState(null, "", url);
+  }
+  if (activeUser) watchEditionState(activeUser);
+}
+
+elements.editionAt.addEventListener("click", () => switchEdition("at"));
+elements.editionDe.addEventListener("click", () => switchEdition("de"));
+window.addEventListener("popstate", () => {
+  const edition = new URL(window.location.href).searchParams.get("edition") === "de" ? "de" : "at";
+  switchEdition(edition, false);
+});
 elements.signInButton.addEventListener("click", handleSignIn);
+elements.sendEmailLinkButton.addEventListener("click", sendEmailLink);
+elements.emailInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    sendEmailLink();
+  }
+});
 elements.signOutButton.addEventListener("click", handleSignOut);
 elements.resetButton.addEventListener("click", resetBoard);
 elements.printButton.addEventListener("click", () => window.print());
@@ -673,13 +908,17 @@ window.addEventListener("afterprint", () => {
   printSnapshot = null;
 });
 
+updateEditionPresentation();
 buildBoard();
+completeEmailLinkSignIn();
 elements.signInButton.disabled = true;
+elements.sendEmailLinkButton.disabled = true;
 elements.accountMessage.textContent = "Anmeldestatus wird geprüft …";
 onAuthStateChanged(
   auth,
   (user) => {
     elements.signInButton.disabled = false;
+    elements.sendEmailLinkButton.disabled = false;
     if (user) {
       watchUserState(user);
       return;
@@ -688,13 +927,16 @@ onAuthStateChanged(
     clearUserState();
     placeAccountCard(false);
     elements.accountHeading.hidden = false;
-    elements.accountHeading.textContent = "Mit Google anmelden";
-    elements.accountMessage.textContent = "Melde dich an, damit dein Fortschritt sicher gespeichert und synchronisiert wird.";
+    elements.accountHeading.textContent = "Spielstand synchronisieren";
+    elements.accountMessage.textContent = "Melde dich mit Google oder per E-Mail-Link an, damit dein Fortschritt sicher gespeichert und synchronisiert wird.";
+    elements.emailLinkMessage.textContent = "";
+    elements.emailInput.value = "";
     elements.signInButton.hidden = false;
     elements.signOutButton.hidden = true;
   },
   (error) => {
     elements.signInButton.disabled = false;
+    elements.sendEmailLinkButton.disabled = false;
     showError(errorMessage(error));
   },
 );
