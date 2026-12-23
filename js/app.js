@@ -166,7 +166,9 @@ function createFieldButton(field) {
   else if (field.type === "former-special") {
     accessibleDetail = field.category === "Alt"
       ? "Auslaufendes Behördenkennzeichen"
-      : "Auslaufende Taxi- oder Mietwagenserie";
+      : field.category === "Auslaufend"
+        ? "Auslaufendes Sonderkennzeichen"
+        : "Auslaufende Taxi- oder Mietwagenserie";
   } else accessibleDetail = korpsRole || field.category || "";
   const fieldDetail = field.detail || "";
   if (fieldDetail) accessibleDetail = [accessibleDetail, fieldDetail].filter(Boolean).join("; ");
@@ -466,10 +468,11 @@ function buildGermanyBoard() {
   ];
   const districts = editionFields.filter((field) => field.type === "district");
   const former = editionFields.filter((field) => field.type === "former-district");
-  const special = editionFields.filter((field) => ["special", "former-special"].includes(field.type));
+  const formerSpecial = editionFields.filter((field) => field.type === "former-special");
+  const special = editionFields.filter((field) => field.type === "special");
   const districtPanel = createTabView("districts", "Ortskürzel", districts);
   createSectionDivider(districtPanel, "AKTUELL", "Stadt- und Landkreiskennzeichen");
-  const formerPanel = createTabView("former", "Auslaufend", former);
+  const formerPanel = createTabView("former", "Auslaufend", [...former, ...formerSpecial]);
   createSectionDivider(formerPanel, "AUSLAUFEND", "Frühere Ortskennzeichen");
   const specialPanel = createTabView("special", "Spezial", special);
   createSectionDivider(
@@ -484,7 +487,6 @@ function buildGermanyBoard() {
     ["Länderkennzeichen", "Landeskennzeichen"],
     ["Diplomat", "Diplomatie und internationale Organisationen"],
     ["Konsul", "Konsul-Zusatzschild"],
-    ["Auslaufend", "Auslaufende Sonderkennzeichen"],
   ];
   for (const [category, title] of specialGroupOrder) {
     const fields = special.filter((field) => field.category === category);
@@ -498,6 +500,10 @@ function buildGermanyBoard() {
     const formerFields = former.filter(inRegion);
     if (currentFields.length) createCategory(districtPanel, region, currentFields, false, "districts");
     if (formerFields.length) createCategory(formerPanel, region, formerFields, false, "former");
+  }
+
+  if (formerSpecial.length) {
+    createCategory(formerPanel, "Auslaufende Sonderkennzeichen", formerSpecial, false, "former");
   }
 }
 

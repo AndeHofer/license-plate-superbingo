@@ -787,6 +787,8 @@ export const GERMANY_SPECIAL_FIELDS = [
   ["Rot 05", "Rote Kennzeichen für Prüfungs-, Probe- und Überführungsfahrten", "Sondertafeln", "Kennnummer beginnt mit 05."],
   ["Rot 06", "Rote Händler-, Werkstatt- und Herstellerkennzeichen", "Sondertafeln", "Kennnummer beginnt mit 06."],
   ["Rot 07", "Rote Oldtimerkennzeichen für Veranstaltungen und Probefahrten", "Sondertafeln", "Kennnummer beginnt mit 07."],
+  ["Kleinkraftrad", "Versicherungskennzeichen für Kleinkrafträder", "Sondertafeln", "Unter anderem für Mopeds und Roller, soweit sie als Kleinkraftrad eingestuft sind; jährlich wechselnde Farbe."],
+  ["E-Scooter", "Versicherungsplakette für Elektrokleinstfahrzeuge", "Sondertafeln", "Aufkleber statt Kennzeichenschild, zum Beispiel für E-Scooter."],
   ["BD", "Bundesfinanzverwaltung", "Bund, Behörden & Militär", "Behördenkennzeichen des Bundes."],
   ["BP", "Bundespolizei", "Bund, Behörden & Militär", "Kennzeichen der Bundespolizei."],
   ["BW", "Wasserstraßen- und Schifffahrtsverwaltung des Bundes", "Bund, Behörden & Militär", "Bundesbehörden-Kennzeichen mit BW."],
