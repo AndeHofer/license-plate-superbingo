@@ -221,7 +221,7 @@ function createFieldButton(field) {
     button.setAttribute("aria-controls", "mapLinkDialog");
     button.setAttribute("aria-describedby", "mapLongPressHint");
     button.setAttribute("aria-keyshortcuts", "Shift+F10");
-    button.title = "Lange drücken oder Umschalt+F10 für die Kartenaktion";
+    button.title = "Rechtsklick oder langes Drücken für Google Maps";
   }
 
   const korpsRole = field.category === "Diplomat"
@@ -269,10 +269,22 @@ function createFieldButton(field) {
 
   button.append(code, name, detail);
   if (mapLink) {
-    const mapHint = document.createElement("span");
-    mapHint.className = "field-map-hint";
-    mapHint.textContent = "Lange drücken für Google Maps";
-    button.append(mapHint);
+    const mapIcon = document.createElement("span");
+    mapIcon.className = "field-map-icon";
+    mapIcon.setAttribute("aria-hidden", "true");
+
+    const iconSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    iconSvg.setAttribute("viewBox", "0 0 24 24");
+    iconSvg.setAttribute("focusable", "false");
+    const pinShape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    pinShape.setAttribute("d", "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z");
+    const pinCenter = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    pinCenter.setAttribute("cx", "12");
+    pinCenter.setAttribute("cy", "10");
+    pinCenter.setAttribute("r", "2.5");
+    iconSvg.append(pinShape, pinCenter);
+    mapIcon.append(iconSvg);
+    button.append(mapIcon);
     attachMapLinkInteractions(button, field, mapLink);
   }
   button.addEventListener("click", (event) => {
