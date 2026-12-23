@@ -163,6 +163,13 @@ export const SPECIAL_FIELDS = [
   ["Fiaker", "Nummerntafel für Pferdekutschen; in Wien seit 2011 wieder vorhanden", "Tafel"],
 ];
 
+export const AUSTRIA_MAP_LINKS = {
+  ME: {
+    label: "Bezirk Melk",
+    mapsQuery: "Bezirk Melk, Niederösterreich, Österreich",
+  },
+};
+
 export const BINGO_FIELDS = [
   ...DISTRICTS.map(([code, name, region]) => ({
     id: code,

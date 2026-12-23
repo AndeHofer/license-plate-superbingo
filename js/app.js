@@ -1,4 +1,4 @@
-import { BINGO_FIELDS, SPECIAL_FIELDS } from "./bingo-data.js";
+import { AUSTRIA_MAP_LINKS, BINGO_FIELDS, SPECIAL_FIELDS } from "./bingo-data.js";
 import { GERMANY_FIELDS } from "./germany-data.js";
 import { auth, database } from "./firebase.js";
 import {
@@ -52,6 +52,10 @@ const elements = {
   sectionTabs: document.getElementById("sectionTabs"),
   noResults: document.getElementById("noResults"),
   sections: document.getElementById("sections"),
+  mapLinkDialog: document.getElementById("mapLinkDialog"),
+  mapLinkTitle: document.getElementById("mapLinkTitle"),
+  mapLinkOpen: document.getElementById("mapLinkOpen"),
+  mapLinkClose: document.getElementById("mapLinkClose"),
 };
 
 const EDITIONS = {
@@ -82,6 +86,8 @@ let stopFoundListener = null;
 let listenerGeneration = 0;
 let writeStates = { at: { pending: 0 }, de: { pending: 0 } };
 let syncStatusTimeout = null;
+let mapPressTimer = null;
+let suppressNextFieldClick = false;
 
 function showError(message) {
   elements.appError.textContent = message;
@@ -92,6 +98,66 @@ function clearError() {
   elements.appError.textContent = "";
   elements.appError.hidden = true;
 }
+
+function clearMapPressTimer() {
+  if (mapPressTimer) window.clearTimeout(mapPressTimer);
+  mapPressTimer = null;
+}
+
+function showMapLinkDialog(field, mapLink, suppressClick = false) {
+  if (suppressClick) suppressNextFieldClick = true;
+  elements.mapLinkTitle.textContent = `Gebiet für ${field.code}: ${mapLink.label}`;
+  const mapsUrl = new URL("https://www.google.com/maps/search/");
+  mapsUrl.searchParams.set("api", "1");
+  mapsUrl.searchParams.set("query", mapLink.mapsQuery);
+  elements.mapLinkOpen.href = mapsUrl.href;
+  if (!elements.mapLinkDialog.open) elements.mapLinkDialog.showModal();
+}
+
+function attachMapLinkInteractions(button, field, mapLink) {
+  button.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || (event.pointerType !== "touch" && event.pointerType !== "pen")) return;
+    clearMapPressTimer();
+    const originX = event.clientX;
+    const originY = event.clientY;
+    mapPressTimer = window.setTimeout(() => {
+      mapPressTimer = null;
+      showMapLinkDialog(field, mapLink, true);
+    }, 600);
+    button.dataset.mapPressX = String(originX);
+    button.dataset.mapPressY = String(originY);
+  });
+
+  button.addEventListener("pointermove", (event) => {
+    if (!mapPressTimer) return;
+    const originX = Number(button.dataset.mapPressX);
+    const originY = Number(button.dataset.mapPressY);
+    if (Math.hypot(event.clientX - originX, event.clientY - originY) > 12) clearMapPressTimer();
+  });
+
+  button.addEventListener("pointerup", clearMapPressTimer);
+  button.addEventListener("pointercancel", () => {
+    clearMapPressTimer();
+    suppressNextFieldClick = false;
+  });
+  button.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    clearMapPressTimer();
+    showMapLinkDialog(field, mapLink, true);
+  });
+  button.addEventListener("keydown", (event) => {
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+    event.preventDefault();
+    showMapLinkDialog(field, mapLink);
+  });
+}
+
+elements.mapLinkClose.addEventListener("click", () => elements.mapLinkDialog.close());
+elements.mapLinkOpen.addEventListener("click", () => elements.mapLinkDialog.close());
+elements.mapLinkDialog.addEventListener("close", () => {
+  clearMapPressTimer();
+  suppressNextFieldClick = false;
+});
 
 function setSyncStatus(message, state = "") {
   if (syncStatusTimeout) window.clearTimeout(syncStatusTimeout);
@@ -148,6 +214,15 @@ function createFieldButton(field) {
   button.className = "field-card";
   button.dataset.fieldId = field.id;
   button.setAttribute("aria-pressed", "false");
+  const mapLink = activeEdition === "at" ? AUSTRIA_MAP_LINKS[field.id] : null;
+  if (mapLink) {
+    button.dataset.hasMapLink = "true";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-controls", "mapLinkDialog");
+    button.setAttribute("aria-describedby", "mapLongPressHint");
+    button.setAttribute("aria-keyshortcuts", "Shift+F10");
+    button.title = "Lange drücken oder Umschalt+F10 für die Kartenaktion";
+  }
 
   const korpsRole = field.category === "Diplomat"
     ? "Diplomat"
@@ -193,7 +268,21 @@ function createFieldButton(field) {
   else detail.textContent = korpsRole || field.region || field.category || "";
 
   button.append(code, name, detail);
-  button.addEventListener("click", () => toggleField(field.id));
+  if (mapLink) {
+    const mapHint = document.createElement("span");
+    mapHint.className = "field-map-hint";
+    mapHint.textContent = "Lange drücken für Google Maps";
+    button.append(mapHint);
+    attachMapLinkInteractions(button, field, mapLink);
+  }
+  button.addEventListener("click", (event) => {
+    if (suppressNextFieldClick) {
+      event.preventDefault();
+      suppressNextFieldClick = false;
+      return;
+    }
+    toggleField(field.id);
+  });
   fieldButtons.set(field.id, button);
   return button;
 }

@@ -320,6 +320,22 @@ button { color: inherit; }
 .field-card[aria-pressed="true"] .field-name,
 .field-card[aria-pressed="true"] .field-region { color: rgb(255 255 255 / 84%); }
 .field-card[hidden] { display: none !important; }
+.field-card[data-has-map-link="true"] { user-select: none; -webkit-touch-callout: none; }
+.field-map-hint { display: block; margin-top: 6px; color: var(--accent-dark); font-size: .61rem; font-weight: 700; line-height: 1.2; }
+.field-card[aria-pressed="true"] .field-map-hint { color: rgb(255 255 255 / 90%); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.map-link-dialog { width: min(420px, calc(100vw - 32px)); max-width: none; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); padding: 22px; color: var(--ink); box-shadow: 0 20px 60px rgb(20 20 18 / 24%); }
+.map-link-dialog::backdrop { background: rgb(24 27 24 / 58%); }
+.map-link-title { margin: 0; font-family: Manrope, system-ui, sans-serif; font-size: 1.1rem; line-height: 1.25; }
+.map-link-description { margin: 9px 0 18px; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+.map-link-actions { display: grid; gap: 9px; }
+.map-link-open,
+.map-link-close { display: flex; min-height: 48px; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 11px; padding: 10px 14px; font: inherit; font-size: .9rem; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+.map-link-open { border-color: var(--accent-dark); background: var(--accent); color: #fff; }
+.map-link-open:hover { background: var(--accent-dark); }
+.map-link-close { background: transparent; color: var(--ink); }
+.map-link-close:hover { background: #f7f4ee; }
+.map-link-dialog :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 
 .page-footer { display: flex; align-items: flex-start; gap: 10px; margin: 22px 3px 0; color: var(--muted); }
 .footer-mark { display: grid; width: 26px; height: 26px; flex: 0 0 auto; place-items: center; margin-top: 2px; border-radius: 8px; background: #e9e2d7; color: #676055; font-family: Manrope, system-ui, sans-serif; font-size: .58rem; font-weight: 800; }
